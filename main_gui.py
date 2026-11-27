@@ -2,16 +2,8 @@ import customtkinter as ctk
 from tkinter import filedialog, messagebox
 import os
 from data_processor import load_and_prepare_data, get_column_names
-from models_classification import (
-    train_logistic_regression, train_svc, train_gaussienbayes,
-    train_knn_classifier, train_random_forest_classifier,
-    train_xgboost_classifier, train_lightgbm_classifier
-)
-from models_regression import (
-    train_linear_regression, train_svr,
-    train_knn_regression, train_random_forest_regression,
-    train_xgboost_regression, train_lightgbm_regression
-)
+from models_classification import train_classification_model
+from models_regression import train_regression_model
 
 class AutoMLApp(ctk.CTk):
     def __init__(self):
@@ -54,47 +46,60 @@ class AutoMLApp(ctk.CTk):
         lbl_class = ctk.CTkLabel(self.frame_modeller, text="Classification Models", font=("Arial", 16, "bold"))
         lbl_class.grid(row=0, column=0, columnspan=3, pady=(10, 5))
 
-        self.btn_logistic = ctk.CTkButton(self.frame_modeller, text="Logistic Regression", font=("Arial", 15, "bold"), height=42, command=self.run_logistic)
+        self.btn_logistic = ctk.CTkButton(self.frame_modeller, text="Logistic Regression", font=("Arial", 15, "bold"), height=42, 
+                                          command=lambda: self.run_model(train_classification_model,"Logistic Regression","Classification"))
         self.btn_logistic.grid(row=1, column=0, padx=10, pady=7, sticky="ew")
         
-        self.btn_svc = ctk.CTkButton(self.frame_modeller, text="SVC", font=("Arial", 15, "bold"), height=42, command=self.run_svc)
+        self.btn_svc = ctk.CTkButton(self.frame_modeller, text="SVC", font=("Arial", 15, "bold"), height=42, 
+                                     command=lambda: self.run_model(train_classification_model,"SVC","Classification"))
         self.btn_svc.grid(row=1, column=1, padx=10, pady=7, sticky="ew")
         
-        self.btn_gnb = ctk.CTkButton(self.frame_modeller, text="Gaussian NB", font=("Arial", 15, "bold"), height=42, command=self.run_gaussienNB)
+        self.btn_gnb = ctk.CTkButton(self.frame_modeller, text="Gaussian NB", font=("Arial", 15, "bold"), height=42, 
+                                     command=lambda: self.run_model(train_classification_model, "Gaussian NB","Classification"))
         self.btn_gnb.grid(row=1, column=2, padx=10, pady=7, sticky="ew")
 
-        self.btn_knn_cls = ctk.CTkButton(self.frame_modeller, text="KNN Classifier", font=("Arial", 15, "bold"), height=42, command=self.run_knn_classifier)
+        self.btn_knn_cls = ctk.CTkButton(self.frame_modeller, text="KNN Classifier", font=("Arial", 15, "bold"), height=42, 
+                                         command=lambda: self.run_model(train_classification_model, "KNN Classifier","Classification"))
         self.btn_knn_cls.grid(row=2, column=0, padx=10, pady=7, sticky="ew")
 
-        self.btn_rf_cls = ctk.CTkButton(self.frame_modeller, text="Random Forest Classifier", font=("Arial", 15, "bold"), height=42, command=self.run_randomforest_classifier)
+        self.btn_rf_cls = ctk.CTkButton(self.frame_modeller, text="Random Forest Classifier", font=("Arial", 15, "bold"), height=42, 
+                                        command=lambda: self.run_model(train_classification_model, "Random Forest Classifier","Classification"))
         self.btn_rf_cls.grid(row=2, column=1, padx=10, pady=7, sticky="ew")
 
-        self.btn_xgb_cls = ctk.CTkButton(self.frame_modeller, text="XGBoost Classifier", font=("Arial", 15, "bold"), height=42, command=self.run_xgboost_classifier)
+        self.btn_xgb_cls = ctk.CTkButton(self.frame_modeller, text="XGBoost Classifier", font=("Arial", 15, "bold"), height=42, 
+                                         command=lambda: self.run_model(train_classification_model, "XGBoost Classifier","Classification"))
         self.btn_xgb_cls.grid(row=2, column=2, padx=10, pady=7, sticky="ew")
 
-        self.btn_lgbm_cls = ctk.CTkButton(self.frame_modeller, text="LightGBM Classifier", font=("Arial", 15, "bold"), height=42, command=self.run_lightgbm_classifier)
+        self.btn_lgbm_cls = ctk.CTkButton(self.frame_modeller, text="LightGBM Classifier", font=("Arial", 15, "bold"), height=42, 
+                                          command=lambda: self.run_model(train_classification_model, "LightGBM Classifier","Classification"))
         self.btn_lgbm_cls.grid(row=3, column=0, columnspan=3, padx=10, pady=7, sticky="ew")
 
         # --- REGRESSION MODELS (Orange - 6 Models) ---
         lbl_reg = ctk.CTkLabel(self.frame_modeller, text="Regression Models", font=("Arial", 16, "bold"))
         lbl_reg.grid(row=4, column=0, columnspan=3, pady=(18, 5))
 
-        self.btn_linear = ctk.CTkButton(self.frame_modeller, text="Linear Regression", font=("Arial", 15, "bold"), height=42, fg_color="#d35400", hover_color="#e67e22", command=self.run_linear)
+        self.btn_linear = ctk.CTkButton(self.frame_modeller, text="Linear Regression", font=("Arial", 15, "bold"), height=42, fg_color="#d35400", hover_color="#e67e22", 
+                                        command=lambda: self.run_model(train_regression_model, "Linear Regression", "Regression"))
         self.btn_linear.grid(row=5, column=0, padx=10, pady=7, sticky="ew")
         
-        self.btn_svr = ctk.CTkButton(self.frame_modeller, text="SVR", font=("Arial", 15, "bold"), height=42, fg_color="#d35400", hover_color="#e67e22", command=self.run_svr)
+        self.btn_svr = ctk.CTkButton(self.frame_modeller, text="SVR", font=("Arial", 15, "bold"), height=42, fg_color="#d35400", hover_color="#e67e22", 
+                                     command=lambda: self.run_model(train_regression_model, "SVR", "Regression"))
         self.btn_svr.grid(row=5, column=1, padx=10, pady=7, sticky="ew")
 
-        self.btn_knn_reg = ctk.CTkButton(self.frame_modeller, text="KNN Regression", font=("Arial", 15, "bold"), height=42, fg_color="#d35400", hover_color="#e67e22", command=self.run_knn_regression)
+        self.btn_knn_reg = ctk.CTkButton(self.frame_modeller, text="KNN Regression", font=("Arial", 15, "bold"), height=42, fg_color="#d35400", hover_color="#e67e22", 
+                                         command=lambda: self.run_model(train_regression_model, "KNN Regression", "Regression"))
         self.btn_knn_reg.grid(row=5, column=2, padx=10, pady=7, sticky="ew")
 
-        self.btn_rf_reg = ctk.CTkButton(self.frame_modeller, text="Random Forest Regression", font=("Arial", 15, "bold"), height=42, fg_color="#d35400", hover_color="#e67e22", command=self.run_randomforest_regression)
+        self.btn_rf_reg = ctk.CTkButton(self.frame_modeller, text="Random Forest Regression", font=("Arial", 15, "bold"), height=42, fg_color="#d35400", hover_color="#e67e22", 
+                                        command=lambda: self.run_model(train_regression_model, "Random Forest Regression", "Regression"))
         self.btn_rf_reg.grid(row=6, column=0, padx=10, pady=7, sticky="ew")
 
-        self.btn_xgb_reg = ctk.CTkButton(self.frame_modeller, text="XGBoost Regression", font=("Arial", 15, "bold"), height=42, fg_color="#d35400", hover_color="#e67e22", command=self.run_xgboost_regression)
+        self.btn_xgb_reg = ctk.CTkButton(self.frame_modeller, text="XGBoost Regression", font=("Arial", 15, "bold"), height=42, fg_color="#d35400", hover_color="#e67e22", 
+                                         command=lambda: self.run_model(train_regression_model, "XGBoost Regression", "Regression"))
         self.btn_xgb_reg.grid(row=6, column=1, padx=10, pady=7, sticky="ew")
 
-        self.btn_lgbm_reg = ctk.CTkButton(self.frame_modeller, text="LightGBM Regression", font=("Arial", 15, "bold"), height=42, fg_color="#d35400", hover_color="#e67e22", command=self.run_lightgbm_regression)
+        self.btn_lgbm_reg = ctk.CTkButton(self.frame_modeller, text="LightGBM Regression", font=("Arial", 15, "bold"), height=42, fg_color="#d35400", hover_color="#e67e22", 
+                                          command=lambda: self.run_model(train_regression_model, "LightGBM Regression", "Regression"))
         self.btn_lgbm_reg.grid(row=6, column=2, padx=10, pady=7, sticky="ew")
         
         self.secilen_dosya_yolu = None
@@ -121,376 +126,8 @@ class AutoMLApp(ctk.CTk):
                 self.combo_hedef.configure(values=["Error Occurred"])
                 self.combo_hedef.set("Error Occurred")
 
-    def run_logistic(self):
-        # 1. SECURITY CHECKS
-        if not self.secilen_dosya_yolu:
-            messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
-            return
-            
-        hedef_sutun = self.combo_hedef.get() 
-        if hedef_sutun == "Please select a file first..." or hedef_sutun == "Error Occurred":
-            messagebox.showerror("Missing Information", "Please select a valid target column!")
-            return
 
-        # 2. DATA PROCESSING
-        basarili_mi, sonuc = load_and_prepare_data(self.secilen_dosya_yolu, hedef_sutun)
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
-            return
-            
-        X, y = sonuc
-        
-        # 3. ENGINE IGNITION
-        try:
-            metrikler, model, scaler = train_logistic_regression(X, y)
-            
-            self.aktif_model = model
-            self.aktif_scaler = scaler
-            self.aktif_model_tipi = "Classification"
-            
-            f1 = metrikler["F1"]
-            auc = metrikler["AUC"]
-            cm = metrikler["CM"]
-            
-            mesaj = f"F1 Score: {f1:.4f}\nAUC: {auc}\n\nConfusion Matrix:\n{cm}"
-            
-            if f1 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! Logistic Regression model trained with high performance.\n\n{mesaj}")
-            else:
-                messagebox.showwarning("Low Performance", f"Logistic Regression model trained, but the score is low.\n\n{mesaj}")
-                                       
-        except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")
-
-    def run_svc(self):
-        # 1. SECURITY CHECKS
-        if not self.secilen_dosya_yolu:
-            messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
-            return
-        
-        hedef_sutun = self.combo_hedef.get() 
-        if hedef_sutun == "Please select a file first..." or hedef_sutun == "Error Occurred":
-            messagebox.showerror("Missing Information", "Please select a valid target column!")
-            return
-        
-        # 2. DATA PREPARATION
-        basarili_mi, sonuc = load_and_prepare_data(self.secilen_dosya_yolu, hedef_sutun)       
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
-            return
-            
-        X, y = sonuc
-
-        # 3. ENGINE IGNITION
-        try:
-            metrikler, model, scaler = train_svc(X, y)
-            
-            self.aktif_model = model
-            self.aktif_scaler = scaler
-            self.aktif_model_tipi = "Classification"
-            
-            f1 = metrikler["F1"]
-            auc = metrikler["AUC"]
-            cm = metrikler["CM"]
-            
-            mesaj = f"F1 Score: {f1:.4f}\nAUC: {auc}\n\nConfusion Matrix:\n{cm}"
-            
-            if f1 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! SVC model trained with high performance.\n\n{mesaj}")
-            else:
-                messagebox.showwarning("Low Performance", f"SVC model trained, but the score is low.\n\n{mesaj}")
-                                       
-        except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")
-
-    def run_linear(self):
-        # 1. SECURITY CHECKS
-        if not self.secilen_dosya_yolu:
-            messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
-            return
-        
-        hedef_sutun = self.combo_hedef.get() 
-        if hedef_sutun == "Please select a file first..." or hedef_sutun == "Error Occurred":
-            messagebox.showerror("Missing Information", "Please select a valid target column!")
-            return
-        
-        # 2. DATA PREPARATION
-        basarili_mi, sonuc = load_and_prepare_data(self.secilen_dosya_yolu, hedef_sutun)       
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
-            return
-            
-        X, y = sonuc
-
-        # 3. ENGINE IGNITION
-        try: 
-            metrikler, model, scaler = train_linear_regression(X, y)
-            
-            self.aktif_model = model
-            self.aktif_scaler = scaler
-            self.aktif_model_tipi = "Linear Regression"
-
-            r2 = metrikler["R2"]
-            mae = metrikler["MAE"]
-            mse = metrikler["MSE"]
-            
-            mesaj = f"R2 Score: {r2:.4f}\nMean Absolute Error (MAE): {mae:.4f}\nMean Squared Error (MSE): {mse:.4f}"
-
-            if r2 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! Linear Regression model trained with high performance.\n\n{mesaj}")
-            else:
-                messagebox.showwarning("Low Performance", f"Linear Regression model trained, but the score is low.\n\n{mesaj}")
-                                       
-        except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")
-
-    def run_svr(self):
-        # 1. SECURITY CHECKS
-        if not self.secilen_dosya_yolu:
-            messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
-            return
-        
-        hedef_sutun = self.combo_hedef.get() 
-        if hedef_sutun == "Please select a file first..." or hedef_sutun == "Error Occurred":
-            messagebox.showerror("Missing Information", "Please select a valid target column!")
-            return
-        
-        # 2. DATA PREPARATION
-        basarili_mi, sonuc = load_and_prepare_data(self.secilen_dosya_yolu, hedef_sutun)       
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
-            return
-            
-        X, y = sonuc
-
-        # 3. ENGINE IGNITION
-        try: 
-            metrikler, model, scaler = train_svr(X, y)
-            
-            self.aktif_model = model
-            self.aktif_scaler = scaler
-            self.aktif_model_tipi = "Linear Regression"
-
-            r2 = metrikler["R2"]
-            mae = metrikler["MAE"]
-            mse = metrikler["MSE"]
-            
-            mesaj = f"R2 Score: {r2:.4f}\nMean Absolute Error (MAE): {mae:.4f}\nMean Squared Error (MSE): {mse:.4f}"
-
-            if r2 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! SVR model trained with high performance.\n\n{mesaj}")
-            else:
-                messagebox.showwarning("Low Performance", f"SVR model trained, but the score is low.\n\n{mesaj}")
-                                       
-        except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")
-
-    def run_gaussienNB(self):
-        # 1. SECURITY CHECKS
-        if not self.secilen_dosya_yolu:
-            messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
-            return
-        
-        hedef_sutun = self.combo_hedef.get() 
-        if hedef_sutun == "Please select a file first..." or hedef_sutun == "Error Occurred":
-            messagebox.showerror("Missing Information", "Please select a valid target column!")
-            return
-        
-        # 2. DATA PREPARATION
-        basarili_mi, sonuc = load_and_prepare_data(self.secilen_dosya_yolu, hedef_sutun)       
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
-            return
-            
-        X, y = sonuc
-
-        # 3. ENGINE IGNITION
-        try: 
-            metrikler, model, scaler = train_gaussienbayes(X, y)
-            
-            self.aktif_model = model
-            self.aktif_scaler = scaler
-            self.aktif_model_tipi = "GaussienNB"
-
-            f1 = metrikler["F1"]
-            auc = metrikler["AUC"]
-            cm = metrikler["CM"]
-            
-            mesaj = f"F1 Score: {f1:.4f}\nAUC: {auc}\n\nConfusion Matrix:\n{cm}"
-                        
-            if f1 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! Gaussian NB model trained with high performance.\n\n{mesaj}")
-            else:
-                messagebox.showwarning("Low Performance", f"Gaussian NB model trained, but the score is low.\n\n{mesaj}")
-                                                   
-        except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")
-
-    def run_knn_classifier(self):
-        # 1. SECURITY CHECKS
-        if not self.secilen_dosya_yolu:
-            messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
-            return
-        
-        hedef_sutun = self.combo_hedef.get() 
-        if hedef_sutun == "Please select a file first..." or hedef_sutun == "Error Occurred":
-            messagebox.showerror("Missing Information", "Please select a valid target column!")
-            return
-        
-        # 2. DATA PREPARATION
-        basarili_mi, sonuc = load_and_prepare_data(self.secilen_dosya_yolu, hedef_sutun)       
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
-            return
-            
-        X, y = sonuc
-
-        # 3. ENGINE IGNITION
-        try: 
-            metrikler, model, scaler = train_knn_classifier(X, y)
-            
-            self.aktif_model = model
-            self.aktif_scaler = scaler
-            self.aktif_model_tipi = "KNN Classifier"
-
-            f1 = metrikler["F1"]
-            auc = metrikler["AUC"]
-            cm = metrikler["CM"]
-            
-            mesaj = f"F1 Score: {f1:.4f}\nAUC: {auc}\n\nConfusion Matrix:\n{cm}"
-                        
-            if f1 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! KNN Classifier model trained with high performance.\n\n{mesaj}")
-            else:
-                messagebox.showwarning("Low Performance", f"KNN Classifier model trained, but the score is low.\n\n{mesaj}")
-                                                   
-        except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")      
-                                
-    def run_randomforest_classifier(self):
-        # 1. SECURITY CHECKS
-        if not self.secilen_dosya_yolu:
-            messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
-            return
-        
-        hedef_sutun = self.combo_hedef.get() 
-        if hedef_sutun == "Please select a file first..." or hedef_sutun == "Error Occurred":
-            messagebox.showerror("Missing Information", "Please select a valid target column!")
-            return
-        
-        # 2. DATA PREPARATION
-        basarili_mi, sonuc = load_and_prepare_data(self.secilen_dosya_yolu, hedef_sutun)       
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
-            return
-            
-        X, y = sonuc
-
-        # 3. ENGINE IGNITION
-        try: 
-            metrikler, model, scaler = train_random_forest_classifier(X, y)
-            
-            self.aktif_model = model
-            self.aktif_scaler = scaler
-            self.aktif_model_tipi = "Random Forest Classifier"
-
-            f1 = metrikler["F1"]
-            auc = metrikler["AUC"]
-            cm = metrikler["CM"]
-            
-            mesaj = f"F1 Score: {f1:.4f}\nAUC: {auc}\n\nConfusion Matrix:\n{cm}"
-                        
-            if f1 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! Random Forest Classifier model trained with high performance.\n\n{mesaj}")
-            else:
-                messagebox.showwarning("Low Performance", f"Random Forest Classifier model trained, but the score is low.\n\n{mesaj}")
-                                                   
-        except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")      
-       
-    def run_knn_regression(self):
-        # 1. SECURITY CHECKS
-        if not self.secilen_dosya_yolu:
-            messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
-            return
-        
-        hedef_sutun = self.combo_hedef.get() 
-        if hedef_sutun == "Please select a file first..." or hedef_sutun == "Error Occurred":
-            messagebox.showerror("Missing Information", "Please select a valid target column!")
-            return
-        
-        # 2. DATA PREPARATION
-        basarili_mi, sonuc = load_and_prepare_data(self.secilen_dosya_yolu, hedef_sutun)       
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
-            return
-            
-        X, y = sonuc
-
-        # 3. ENGINE IGNITION
-        try: 
-            metrikler, model, scaler = train_knn_regression(X, y)
-            
-            self.aktif_model = model
-            self.aktif_scaler = scaler
-            self.aktif_model_tipi = "KNN Regression"
-
-            r2 = metrikler["R2"]
-            mae = metrikler["MAE"]
-            mse = metrikler["MSE"]
-            
-            mesaj = f"R2 Score: {r2:.4f}\nMean Absolute Error (MAE): {mae:.4f}\nMean Squared Error (MSE): {mse:.4f}"
-                        
-            if r2 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! KNN Regression model trained with high performance.\n\n{mesaj}")
-            else:
-                messagebox.showwarning("Low Performance", f"KNN Regression model trained, but the score is low.\n\n{mesaj}")
-                                                   
-        except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")      
-                                   
-    def run_randomforest_regression(self):
-        # 1. SECURITY CHECKS
-        if not self.secilen_dosya_yolu:
-            messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
-            return
-        
-        hedef_sutun = self.combo_hedef.get() 
-        if hedef_sutun == "Please select a file first..." or hedef_sutun == "Error Occurred":
-            messagebox.showerror("Missing Information", "Please select a valid target column!")
-            return
-        
-        # 2. DATA PREPARATION
-        basarili_mi, sonuc = load_and_prepare_data(self.secilen_dosya_yolu, hedef_sutun)       
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
-            return
-            
-        X, y = sonuc
-
-        # 3. ENGINE IGNITION
-        try: 
-            metrikler, model, scaler = train_random_forest_regression(X, y)
-            
-            self.aktif_model = model
-            self.aktif_scaler = scaler
-            self.aktif_model_tipi = "Random Forest Regression"
-
-            r2 = metrikler["R2"]
-            mae = metrikler["MAE"]
-            mse = metrikler["MSE"]
-            
-            mesaj = f"R2 Score: {r2:.4f}\nMean Absolute Error (MAE): {mae:.4f}\nMean Squared Error (MSE): {mse:.4f}"
-                        
-            if r2 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! Random Forest Regression model trained with high performance.\n\n{mesaj}")
-            else:
-                messagebox.showwarning("Low Performance", f"Random Forest Regression model trained, but the score is low.\n\n{mesaj}")
-                                                   
-        except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")      
-
-    def run_xgboost_classifier(self):
+    def run_model(self, train_func, model_name, task_type):
         if not self.secilen_dosya_yolu:
             messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
             return
@@ -503,92 +140,29 @@ class AutoMLApp(ctk.CTk):
             messagebox.showerror("Data Error", sonuc)
             return
         X, y = sonuc
+
         try:
-            metrikler, model, scaler = train_xgboost_classifier(X, y)
-            self.aktif_model, self.aktif_scaler, self.aktif_model_tipi = model, scaler, "XGBoost Classifier"
-            f1, auc, cm = metrikler["F1"], metrikler["AUC"], metrikler["CM"]
-            mesaj = f"F1 Score: {f1:.4f}\nAUC: {auc}\n\nConfusion Matrix:\n{cm}"
-            if f1 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! XGBoost Classifier model trained with high performance.\n\n{mesaj}")
+            metrikler, pipline = train_func(X, y, model_name)
+            self.aktif_model = pipline
+            
+
+            if task_type.lower() == "classification":
+                f1, auc, cm = metrikler["F1"], metrikler["AUC"], metrikler["CM"]
+                skor = f1
+                mesaj = f"F1 Score: {f1:.4f}\nAUC: {auc}\n\nConfusion Matrix:\n{cm}"
             else:
-                messagebox.showwarning("Low Performance", f"XGBoost Classifier model trained, but the score is low.\n\n{mesaj}")
+                r2, mae, mse = metrikler["R2"], metrikler["MAE"], metrikler["MSE"]
+                skor = r2
+                mesaj = f"R2 Score: {r2:.4f}\nMAE: {mae:.4f}\nMSE: {mse:.4f}"
+
+            if skor >= 0.80:
+                messagebox.showinfo("Model Success!", f"Great! {model_name} trained successfully.\n\n{mesaj}")
+            else:
+                messagebox.showwarning("Low Score", f"{model_name} trained but score is low.\n\n{mesaj}")
+
         except Exception as e:
             messagebox.showerror("Engine Error", f"Error:\n{str(e)}")
 
-    def run_lightgbm_classifier(self):
-        if not self.secilen_dosya_yolu:
-            messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
-            return
-        hedef_sutun = self.combo_hedef.get()
-        if hedef_sutun == "Please select a file first..." or hedef_sutun == "Error Occurred":
-            messagebox.showerror("Missing Information", "Please select a valid target column!")
-            return
-        basarili_mi, sonuc = load_and_prepare_data(self.secilen_dosya_yolu, hedef_sutun)
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
-            return
-        X, y = sonuc
-        try:
-            metrikler, model, scaler = train_lightgbm_classifier(X, y)
-            self.aktif_model, self.aktif_scaler, self.aktif_model_tipi = model, scaler, "LightGBM Classifier"
-            f1, auc, cm = metrikler["F1"], metrikler["AUC"], metrikler["CM"]
-            mesaj = f"F1 Score: {f1:.4f}\nAUC: {auc}\n\nConfusion Matrix:\n{cm}"
-            if f1 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! LightGBM Classifier model trained with high performance.\n\n{mesaj}")
-            else:
-                messagebox.showwarning("Low Performance", f"LightGBM Classifier model trained, but the score is low.\n\n{mesaj}")
-        except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")
-
-    def run_xgboost_regression(self):
-        if not self.secilen_dosya_yolu:
-            messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
-            return
-        hedef_sutun = self.combo_hedef.get()
-        if hedef_sutun == "Please select a file first..." or hedef_sutun == "Error Occurred":
-            messagebox.showerror("Missing Information", "Please select a valid target column!")
-            return
-        basarili_mi, sonuc = load_and_prepare_data(self.secilen_dosya_yolu, hedef_sutun)
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
-            return
-        X, y = sonuc
-        try:
-            metrikler, model, scaler = train_xgboost_regression(X, y)
-            self.aktif_model, self.aktif_scaler, self.aktif_model_tipi = model, scaler, "XGBoost Regression"
-            r2, mae, mse = metrikler["R2"], metrikler["MAE"], metrikler["MSE"]
-            mesaj = f"R2 Score: {r2:.4f}\nMean Absolute Error (MAE): {mae:.4f}\nMean Squared Error (MSE): {mse:.4f}"
-            if r2 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! XGBoost Regression model trained with high performance.\n\n{mesaj}")
-            else:
-                messagebox.showwarning("Low Performance", f"XGBoost Regression model trained, but the score is low.\n\n{mesaj}")
-        except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")
-
-    def run_lightgbm_regression(self):
-        if not self.secilen_dosya_yolu:
-            messagebox.showerror("Missing Information", "Please select a data file (.csv/.xlsx) first!")
-            return
-        hedef_sutun = self.combo_hedef.get()
-        if hedef_sutun == "Please select a file first..." or hedef_sutun == "Error Occurred":
-            messagebox.showerror("Missing Information", "Please select a valid target column!")
-            return
-        basarili_mi, sonuc = load_and_prepare_data(self.secilen_dosya_yolu, hedef_sutun)
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
-            return
-        X, y = sonuc
-        try:
-            metrikler, model, scaler = train_lightgbm_regression(X, y)
-            self.aktif_model, self.aktif_scaler, self.aktif_model_tipi = model, scaler, "LightGBM Regression"
-            r2, mae, mse = metrikler["R2"], metrikler["MAE"], metrikler["MSE"]
-            mesaj = f"R2 Score: {r2:.4f}\nMean Absolute Error (MAE): {mae:.4f}\nMean Squared Error (MSE): {mse:.4f}"
-            if r2 >= 0.80:
-                messagebox.showinfo("Training Successful!", f"Great! LightGBM Regression model trained with high performance.\n\n{mesaj}")
-            else:
-                messagebox.showwarning("Low Performance", f"LightGBM Regression model trained, but the score is low.\n\n{mesaj}")
-        except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")
 if __name__ == "__main__":
     app = AutoMLApp()
     app.mainloop()
