@@ -29,7 +29,7 @@ This version enforces strict data acceptance rules to keep the mathematical erro
 ## 🚀 Installation and Execution
 1. After downloading the project to your local machine, install the required libraries:
 ```bash
-pip install pandas scikit-learn customtkinter openpyxl xgboost lightgbm
+pip install -r requirements.txt
 ```
 
 2. Run the main interface file:
