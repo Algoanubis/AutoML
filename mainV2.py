@@ -7,6 +7,7 @@ from data_processor import load_and_prepare_data
 from models_classification import train_classification_model
 from models_regression import train_regression_model
 from nan_modal import NaNModal
+from encoding_modal import EncodingModal
 
 
 # =============================================================================
@@ -219,7 +220,7 @@ class PreprocessFrame(ctk.CTkFrame):
             enc_card,
             text="Mapping / Encoding Aç",
             height=36,
-            command=lambda: messagebox.showinfo("Prototip", "Mapping & Encoding menüsü buraya bağlanacak."),
+            command=self.open_encoding_modal,
         ).pack(fill="x", padx=14, pady=(0, 14))
 
         # ---------------------------------------------------------------------
@@ -335,6 +336,12 @@ class PreprocessFrame(ctk.CTkFrame):
             messagebox.showwarning("Uyarı", "Önce bir veri dosyası yüklemelisiniz.")
             return
         NaNModal(self.controller, self.controller.raw_df, on_update=self.on_data_updated)
+
+    def open_encoding_modal(self):
+     if self.controller.raw_df is None:
+        messagebox.showwarning("Uyarı", "Önce bir veri dosyası yüklemelisiniz.")
+        return
+     EncodingModal(self.controller, self.controller.raw_df, on_update=self.on_data_updated)
 
     def on_data_updated(self, new_df):
         """Modal pencerede veri değiştikçe ana veriyi ve 50 satırlık tabloyu yeniler."""
