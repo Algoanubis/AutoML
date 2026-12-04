@@ -275,6 +275,34 @@ class PreprocessFrame(ctk.CTkFrame):
         )
         self.combo_target.pack(side="left", pady=18)
 
+        # Target seçiminin hemen sağına alt alta CSV ve Excel dışa aktarma butonları
+        export_box = ctk.CTkFrame(bottom_bar, fg_color="transparent")
+        export_box.pack(side="left", padx=(18, 0), pady=10)
+
+        self.btn_export_csv = ctk.CTkButton(
+            export_box,
+            text="📄 CSV Olarak Dışa Aktar",
+            width=180,
+            height=26,
+            font=ctk.CTkFont(size=12, weight="bold"),
+            fg_color="#0D9488",
+            hover_color="#0F766E",
+            command=lambda: self.export_data("csv"),
+        )
+        self.btn_export_csv.pack(pady=(0, 4))
+
+        self.btn_export_excel = ctk.CTkButton(
+            export_box,
+            text="📊 Excel Olarak Dışa Aktar",
+            width=180,
+            height=26,
+            font=ctk.CTkFont(size=12, weight="bold"),
+            fg_color="#059669",
+            hover_color="#047857",
+            command=lambda: self.export_data("xlsx"),
+        )
+        self.btn_export_excel.pack()
+
         self.btn_go_train = ctk.CTkButton(
             bottom_bar,
             text="Eğitim Aşamasına Geç →",
@@ -389,6 +417,57 @@ class PreprocessFrame(ctk.CTkFrame):
         selected_target = self.combo_target.get()
         self.controller.frames["train"].update_target_info(selected_target)
         self.controller.show_frame("train")
+
+    def export_data(self, file_format):
+        """Düzenlenen working_df tablosunu kullanıcının seçtiği konuma CSV veya Excel olarak kaydeder."""
+        if self.controller.working_df is None:
+            messagebox.showwarning("Uyarı", "Dışa aktarılacak bir veri bulunamadı.")
+            return
+
+        # Varsayılan dosya adı önerisi (ör: titanic_cleaned.csv)
+        base_name = "processed_data"
+        if getattr(self, "current_file_name", None):
+            base_name = f"{os.path.splitext(self.current_file_name)[0]}_cleaned"
+
+        if file_format == "csv":
+            dialog_title = "CSV Olarak Kaydet"
+            default_ext = ".csv"
+            file_types = (("CSV Dosyası", "*.csv"), ("Tüm Dosyalar", "*.*"))
+        else:
+            dialog_title = "Excel Olarak Kaydet"
+            default_ext = ".xlsx"
+            file_types = (("Excel Dosyası", "*.xlsx"), ("Tüm Dosyalar", "*.*"))
+
+        save_path = filedialog.asksaveasfilename(
+            title=dialog_title,
+            initialfile=f"{base_name}{default_ext}",
+            defaultextension=default_ext,
+            filetypes=file_types,
+        )
+        if not save_path:
+            return  # Kullanıcı iptal tuşuna bastı
+
+        # Linux dosya yöneticilerinde kullanıcı uzantı yazmazsa otomatik ekle
+        if not save_path.lower().endswith(default_ext):
+            save_path += default_ext
+
+        try:
+            if file_format == "csv":
+                self.controller.working_df.to_csv(
+                    save_path, index=False, encoding="utf-8-sig"
+                )
+            else:
+                self.controller.working_df.to_excel(save_path, index=False)
+
+            messagebox.showinfo(
+                "Dışa Aktarma Başarılı",
+                f"Düzenlenen veri seti başarıyla kaydedildi:\n{save_path}",
+            )
+        except Exception as e:
+            messagebox.showerror(
+                "Kaydetme Hatası",
+                f"Dosya kaydedilirken bir hata oluştu:\n{e}",
+            )
 
 
 # =============================================================================
