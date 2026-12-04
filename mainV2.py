@@ -3,7 +3,7 @@ import tkinter as tk
 import pandas as pd
 from tkinter import ttk, filedialog, messagebox
 import customtkinter as ctk
-from data_processor import load_and_prepare_data
+from data_processor import prepare_dataframe
 from models_classification import train_classification_model
 from models_regression import train_regression_model
 from nan_modal import NaNModal
@@ -591,13 +591,13 @@ class TrainingFrame(ctk.CTkFrame):
         self.btn_export.configure(state="disabled")
 
     def run_model(self, train_func, model_name, task_type):
-        file_path = self.controller.selected_file_path
-        if not file_path or not self.target_column:
+        working_df = self.controller.working_df
+        if working_df is None or not self.target_column:
             messagebox.showerror("Missing Information", "Lütfen önce veri dosyası ve hedef sütun seçin!")
             return
 
         # Şimdilik V1.2'deki data_processor'ı kullanıyoruz; 2. sahne bitince burası RAM'deki veriden çekecek
-        basarili_mi, sonuc = load_and_prepare_data(file_path, self.target_column)
+        basarili_mi, sonuc = prepare_dataframe(working_df, self.target_column)
         if not basarili_mi:
             messagebox.showerror("Data Error", sonuc)
             return
