@@ -23,7 +23,8 @@ class AutoMLAppV2(ctk.CTk):
         self.title("AutoML Studio Pro - V2.0 Prototype")
         self.minsize(1050, 680)  # Kullanıcı tam ekrandan çıkarsa pencere çok küçülmesin
         self.selected_file_path = None
-        self.raw_df = None
+        self.original_df = None  # Dokunulmaz orijinal yedek
+        self.working_df = None   # Üzerinde işlem yapılacak aktif kopya
 
         # 3 sahneyi tek seferde oluşturup sözlükte saklıyoruz
         self.frames = {
@@ -116,10 +117,11 @@ class UploadFrame(ctk.CTkFrame):
             return
 
         self.controller.selected_file_path = file_path
-        self.controller.raw_df = df  # İleride DataManager'a devredeceğimiz gerçek tablo
+        self.controller.original_df = df.copy()
+        self.controller.working_df = df.copy()
 
         file_name = os.path.basename(file_path)
-        self.controller.frames["preprocess"].load_data(file_name, df)
+        self.controller.frames["preprocess"].load_data(file_name, self.controller.working_df)
         self.controller.show_frame("preprocess")
 
 
@@ -152,6 +154,18 @@ class PreprocessFrame(ctk.CTkFrame):
             font=ctk.CTkFont(size=18, weight="bold"),
         )
         self.lbl_file.pack(side="left", padx=20)
+
+        self.btn_reset = ctk.CTkButton(
+            top_bar,
+            text="↺ Veriyi Sıfırla (Reset)",
+            width=180,
+            height=34,
+            font=ctk.CTkFont(size=13, weight="bold"),
+            fg_color="#B45309",
+            hover_color="#92400E",
+            command=self.reset_data,
+        )
+        self.btn_reset.pack(side="right")
 
         # --- TERS T (⊥) ANA IZGARASI ---
         # Satır 0: Üst Sol (İşlemler) ve Üst Sağ (Tablo Önizleme) -> genişler
@@ -332,21 +346,44 @@ class PreprocessFrame(ctk.CTkFrame):
             self.combo_target.set(columns[-1])
 
     def open_nan_modal(self):
-        if self.controller.raw_df is None:
+        if self.controller.working_df is None:
             messagebox.showwarning("Uyarı", "Önce bir veri dosyası yüklemelisiniz.")
             return
-        NaNModal(self.controller, self.controller.raw_df, on_update=self.on_data_updated)
+        NaNModal(self.controller, self.controller.working_df, on_update=self.on_data_updated)
 
     def open_encoding_modal(self):
-     if self.controller.raw_df is None:
+     if self.controller.working_df is None:
         messagebox.showwarning("Uyarı", "Önce bir veri dosyası yüklemelisiniz.")
         return
-     EncodingModal(self.controller, self.controller.raw_df, on_update=self.on_data_updated)
+     EncodingModal(self.controller, self.controller.working_df, on_update=self.on_data_updated)
 
     def on_data_updated(self, new_df):
         """Modal pencerede veri değiştikçe ana veriyi ve 50 satırlık tabloyu yeniler."""
-        self.controller.raw_df = new_df
+        self.controller.working_df = new_df
         self.load_data(self.current_file_name, new_df)
+
+    def reset_data(self):
+        """Tüm NaN ve Encoding/Mapping işlemlerini geri alıp tabloyu orijinal haline döndürür."""
+        if self.controller.original_df is None:
+            return
+
+        if self.controller.working_df.equals(self.controller.original_df):
+            messagebox.showinfo(
+                "Bilgi",
+                "Veri zaten orijinal halinde; sıfırlanacak bir değişiklik bulunmuyor.",
+            )
+            return
+
+        onay = messagebox.askyesno(
+            "Veriyi Sıfırla",
+            "Yapılan tüm NaN temizleme ve Encoding/Mapping işlemleri geri alınacak.\n"
+            "Tabloyu ilk yüklenen orijinal haline döndürmek istiyor musunuz?",
+        )
+        if not onay:
+            return
+
+        self.controller.working_df = self.controller.original_df.copy()
+        self.load_data(self.current_file_name, self.controller.working_df)
 
     def go_to_training(self):
         selected_target = self.combo_target.get()
