@@ -6,7 +6,7 @@ from sklearn.preprocessing import LabelEncoder
 
 
 class MappingModal(ctk.CTkToplevel):
-    """Seçili sütundaki benzersiz değerlere kullanıcının manuel sayı atamasını sağlayan alt pencere."""
+    """Sub-modal allowing users to assign custom numeric values to each category."""
 
     def __init__(self, parent, col_name, unique_values, on_apply):
         super().__init__(parent)
@@ -14,9 +14,9 @@ class MappingModal(ctk.CTkToplevel):
         self.col_name = col_name
         self.unique_values = unique_values
         self.on_apply = on_apply
-        self.entry_widgets = {}  # {orijinal_deger: CTkEntry}
+        self.entry_widgets = {}  # {original_value: CTkEntry}
 
-        self.title(f"Manuel Mapping — {col_name}")
+        self.title(f"Manual Mapping — {col_name}")
         self.minsize(520, 440)
         self.transient(parent)
         self.protocol("WM_DELETE_WINDOW", self._close_modal)
@@ -25,7 +25,7 @@ class MappingModal(ctk.CTkToplevel):
         self.after(50, self._resize_and_focus)
 
     def _resize_and_focus(self):
-        """Üst modal pencerenin ortasına hizalar ve odağı alır."""
+        """Centers the sub-modal over the parent EncodingModal and grabs focus."""
         parent_w = self.parent.winfo_width()
         parent_h = self.parent.winfo_height()
         parent_x = self.parent.winfo_rootx()
@@ -46,7 +46,7 @@ class MappingModal(ctk.CTkToplevel):
             pass
 
     def _close_modal(self):
-        """Alt pencereyi kapatırken odağı üstteki EncodingModal penceresine geri verir."""
+        """Closes the sub-modal and restores focus/grab back to EncodingModal."""
         self.destroy()
         if self.parent.winfo_exists():
             self.parent.lift()
@@ -57,23 +57,23 @@ class MappingModal(ctk.CTkToplevel):
                 pass
 
     def _build_ui(self):
-        # --- BAŞLIK ---
+        # --- HEADER ---
         header = ctk.CTkLabel(
             self,
-            text=f"Manuel Mapping: '{self.col_name}'",
+            text=f"Manual Mapping: '{self.col_name}'",
             font=ctk.CTkFont(size=19, weight="bold"),
         )
         header.pack(anchor="w", padx=22, pady=(18, 4))
 
         sub = ctk.CTkLabel(
             self,
-            text="Her kategori için karşılık gelen sayısal değeri girin (Örn: Low -> 0, Medium -> 1, High -> 2).",
+            text="Assign a numeric value to each category (e.g., Low -> 0, Medium -> 1, High -> 2).",
             font=ctk.CTkFont(size=12),
             text_color="#9CA3AF",
         )
         sub.pack(anchor="w", padx=22, pady=(0, 12))
 
-        # --- TABLO SÜTUN BAŞLIKLARI ---
+        # --- TABLE HEADERS ---
         col_headers = ctk.CTkFrame(self, corner_radius=8, fg_color="#1F2937")
         col_headers.pack(fill="x", padx=22, pady=(0, 6))
         col_headers.grid_columnconfigure(0, weight=1)
@@ -81,25 +81,25 @@ class MappingModal(ctk.CTkToplevel):
 
         ctk.CTkLabel(
             col_headers,
-            text="Sütundaki Değerler",
+            text="Column Values",
             font=ctk.CTkFont(size=13, weight="bold"),
             text_color="#60A5FA",
         ).grid(row=0, column=0, sticky="w", padx=16, pady=10)
 
         ctk.CTkLabel(
             col_headers,
-            text="Değiştirilecek Değerler",
+            text="Mapped Numeric Value",
             font=ctk.CTkFont(size=13, weight="bold"),
             text_color="#34D399",
         ).grid(row=0, column=1, sticky="e", padx=16, pady=10)
 
-        # --- SAĞ ALT AKSİYON BARI (Önce pack ediyoruz ki alta sabitlensin) ---
+        # --- BOTTOM ACTION BAR ---
         bottom_bar = ctk.CTkFrame(self, fg_color="transparent")
         bottom_bar.pack(side="bottom", fill="x", padx=22, pady=(10, 18))
 
         btn_cancel = ctk.CTkButton(
             bottom_bar,
-            text="İptal",
+            text="Cancel",
             width=100,
             height=38,
             font=ctk.CTkFont(size=13, weight="bold"),
@@ -111,7 +111,7 @@ class MappingModal(ctk.CTkToplevel):
 
         btn_apply = ctk.CTkButton(
             bottom_bar,
-            text="✓ Mapping'i Uygula",
+            text="✓ Apply Mapping",
             width=180,
             height=38,
             font=ctk.CTkFont(size=13, weight="bold"),
@@ -121,7 +121,7 @@ class MappingModal(ctk.CTkToplevel):
         )
         btn_apply.pack(side="right")
 
-        # --- ORTA ALAN: DEĞER -> SAYI GİRİŞ SATIRLARI ---
+        # --- VALUE -> NUMBER INPUT ROWS ---
         rows_container = ctk.CTkScrollableFrame(self, corner_radius=10)
         rows_container.pack(fill="both", expand=True, padx=22, pady=(0, 4))
 
@@ -143,7 +143,7 @@ class MappingModal(ctk.CTkToplevel):
                 row_box,
                 width=180,
                 height=34,
-                placeholder_text="Bir sayı giriniz",
+                placeholder_text="Enter a number",
                 font=ctk.CTkFont(size=13),
             )
             entry.grid(row=0, column=1, sticky="e", padx=14, pady=8)
@@ -152,16 +152,16 @@ class MappingModal(ctk.CTkToplevel):
             self.entry_widgets[val] = entry
 
     def _submit_mapping(self):
-        """Tüm kutuların dolu ve geçerli sayı olduğunu doğrulayıp sözlüğü üst pencereye yollar."""
+        """Validates all inputs as numbers and sends the mapping dict to EncodingModal."""
         mapping_dict = {}
 
         for orig_val, entry in self.entry_widgets.items():
             raw_text = entry.get().strip()
             if not raw_text:
                 messagebox.showwarning(
-                    "Eksik Değer",
-                    f"'{orig_val}' değeri için bir sayı girmediniz.\n"
-                    "Hiçbir satırın NaN'a dönüşmemesi için tüm kutuları doldurmalısınız.",
+                    "Missing Value",
+                    f"No number entered for '{orig_val}'.\n"
+                    "All fields must be filled to prevent NaN values.",
                     parent=self,
                 )
                 entry.focus_set()
@@ -176,8 +176,8 @@ class MappingModal(ctk.CTkToplevel):
                     parsed_num = int(raw_text)
             except ValueError:
                 messagebox.showwarning(
-                    "Geçersiz Sayı",
-                    f"'{orig_val}' için girdiğiniz '{raw_text}' geçerli bir sayı değil.",
+                    "Invalid Number",
+                    f"'{raw_text}' entered for '{orig_val}' is not a valid number.",
                     parent=self,
                 )
                 entry.focus_set()
@@ -190,20 +190,22 @@ class MappingModal(ctk.CTkToplevel):
 
 
 class EncodingModal(ctk.CTkToplevel):
-    MAX_ONEHOT_CATEGORIES = 20   # Sütun patlamasını önleyen One-Hot sınırı
-    MAX_MAPPING_CATEGORIES = 40  # Alt pencerede kutu taşmasını önleyen Mapping sınırı
+    """Modal window for dropping or encoding categorical/text columns."""
+
+    MAX_ONEHOT_CATEGORIES = 20   # Prevents dimensionality explosion in One-Hot
+    MAX_MAPPING_CATEGORIES = 40  # Prevents UI overflow in Manual Mapping
 
     def __init__(self, parent, df, on_update=None):
         super().__init__(parent)
         self.parent = parent
         self.df = df
-        self.on_update = on_update  # 2. sahnedeki tabloyu ve raw_df'i güncelleyecek köprü
+        self.on_update = on_update
 
         self.selected_col = None
-        self.row_widgets = {}  # Seçilen sütun satırını mavi boyamak için referanslar
+        self.row_widgets = {}
         self.var_drop_first = ctk.BooleanVar(value=False)
 
-        self.title("Mapping & Encoding Menüsü")
+        self.title("Mapping & Encoding Settings")
         self.minsize(960, 560)
 
         self.transient(parent)
@@ -212,7 +214,7 @@ class EncodingModal(ctk.CTkToplevel):
         self.after(50, self._resize_and_focus)
 
     def _resize_and_focus(self):
-        """Ana pencerenin %60'ı boyutuna getirir, tam ortalar ve odağı kilitler."""
+        """Sizes the modal to 65% of the parent window, centers it, and grabs focus."""
         parent_w = self.parent.winfo_width()
         parent_h = self.parent.winfo_height()
         parent_x = self.parent.winfo_rootx()
@@ -233,7 +235,7 @@ class EncodingModal(ctk.CTkToplevel):
             pass
 
     def _build_ui(self):
-        # --- ÜST BAR (Sol: Başlık | Sağ: Seçili Sütun Değerleri & Öneri Kartı) ---
+        # --- TOP BAR (Left: Title | Right: Preview & Smart Recommendation Card) ---
         top_bar = ctk.CTkFrame(self, fg_color="transparent")
         top_bar.pack(fill="x", padx=24, pady=(20, 12))
         top_bar.grid_columnconfigure(0, weight=1)
@@ -241,7 +243,7 @@ class EncodingModal(ctk.CTkToplevel):
 
         header = ctk.CTkLabel(
             top_bar,
-            text="Mapping & Encoding Menüsü",
+            text="Mapping & Encoding Settings",
             font=ctk.CTkFont(size=22, weight="bold"),
         )
         header.grid(row=0, column=0, sticky="nw", pady=(4, 0))
@@ -251,7 +253,7 @@ class EncodingModal(ctk.CTkToplevel):
 
         self.lbl_preview_title = ctk.CTkLabel(
             preview_card,
-            text="Seçili Sütun: -",
+            text="Selected Column: -",
             font=ctk.CTkFont(size=13, weight="bold"),
             text_color="#9CA3AF",
             anchor="w",
@@ -260,7 +262,7 @@ class EncodingModal(ctk.CTkToplevel):
 
         self.lbl_preview_values = ctk.CTkLabel(
             preview_card,
-            text="İçeriğini görmek için aşağıdan bir sütuna tıklayın.",
+            text="Click a column below to inspect its unique values.",
             font=ctk.CTkFont(size=12),
             text_color="#E5E7EB",
             anchor="w",
@@ -280,13 +282,13 @@ class EncodingModal(ctk.CTkToplevel):
         )
         self.lbl_recommendation.pack(anchor="w", padx=14, pady=(0, 10))
 
-        # --- SOL ALT İŞLEM BUTONLARI BARI ---
+        # --- BOTTOM ACTION BAR ---
         bottom_bar = ctk.CTkFrame(self, fg_color="transparent")
         bottom_bar.pack(side="bottom", fill="x", padx=24, pady=(10, 20))
 
         self.btn_drop_col = ctk.CTkButton(
             bottom_bar,
-            text="🗑️ Seçilen Sütunu Sil",
+            text="🗑️ Drop Column",
             height=38,
             font=ctk.CTkFont(size=13, weight="bold"),
             fg_color="#374151",
@@ -333,7 +335,7 @@ class EncodingModal(ctk.CTkToplevel):
 
         self.btn_manual_map = ctk.CTkButton(
             bottom_bar,
-            text="Manuel Mapping",
+            text="Manual Mapping",
             height=38,
             font=ctk.CTkFont(size=13, weight="bold"),
             fg_color="#374151",
@@ -343,10 +345,10 @@ class EncodingModal(ctk.CTkToplevel):
         )
         self.btn_manual_map.pack(side="left")
 
-        # --- ORTA ALAN: KATEGORİK SÜTUN LİSTESİ ---
+        # --- CENTER: CATEGORICAL COLUMNS LIST ---
         ctk.CTkLabel(
             self,
-            text="Kategorik / Metin Sütunları (İşlem için bir sütuna tıklayın)",
+            text="Categorical / Text Columns (Click a column to transform)",
             font=ctk.CTkFont(size=15, weight="bold"),
         ).pack(anchor="w", padx=24, pady=(4, 8))
 
@@ -356,13 +358,13 @@ class EncodingModal(ctk.CTkToplevel):
         self._populate_column_list()
 
     def _get_categorical_columns(self):
-        """Güncel df içindeki sadece object, string ve category tipindeki sütunları döndürür."""
+        """Returns object, string, and category columns from the current DataFrame."""
         return self.df.select_dtypes(
             include=["object", "string", "category"]
         ).columns.tolist()
 
     def _populate_column_list(self):
-        """Kategorik sütunları alt alta çizer; sağ tarafa benzersiz değer sayısını yazar."""
+        """Populates the list of categorical columns with unique value counts."""
         for widget in self.list_frame.winfo_children():
             widget.destroy()
         self.row_widgets.clear()
@@ -372,7 +374,7 @@ class EncodingModal(ctk.CTkToplevel):
         if not cat_cols:
             lbl_empty = ctk.CTkLabel(
                 self.list_frame,
-                text="Tüm sütunlar zaten sayısal, encoding gerekmiyor.",
+                text="All columns are already numeric — no encoding required.",
                 font=ctk.CTkFont(size=15, weight="bold"),
                 text_color="#10B981",
             )
@@ -411,7 +413,7 @@ class EncodingModal(ctk.CTkToplevel):
 
             lbl_badge = ctk.CTkLabel(
                 row_box,
-                text=f"{unique_count} benzersiz değer",
+                text=f"{unique_count} unique values",
                 font=ctk.CTkFont(size=13, weight="bold"),
                 text_color=badge_color,
                 anchor="e",
@@ -425,7 +427,7 @@ class EncodingModal(ctk.CTkToplevel):
             self.row_widgets[col_name] = row_box
 
     def _select_column(self, col_name):
-        """Tıklanan sütunu mavi vurgular, önizlemeyi ve alt buton durumlarını günceller."""
+        """Highlights the selected column and updates preview and button states."""
         if self.selected_col in self.row_widgets:
             self.row_widgets[self.selected_col].configure(
                 fg_color="#262626", border_width=0
@@ -442,7 +444,7 @@ class EncodingModal(ctk.CTkToplevel):
         self._update_action_buttons()
 
     def _update_action_buttons(self):
-        """Seçili sütuna ve benzersiz değer sayısına göre alt butonları açar veya kilitler."""
+        """Enables or locks action buttons based on unique value cardinality."""
         if not self.selected_col or self.selected_col not in self.df.columns:
             self.btn_drop_col.configure(state="disabled", fg_color="#374151")
             self.btn_label_encode.configure(state="disabled", fg_color="#374151")
@@ -451,18 +453,17 @@ class EncodingModal(ctk.CTkToplevel):
             self.btn_manual_map.configure(state="disabled", fg_color="#374151")
             return
 
-        # Sütun seçiliyse silme butonu her zaman aktif
         self.btn_drop_col.configure(state="normal", fg_color="#DC2626")
 
         unique_count = int(self.df[self.selected_col].nunique(dropna=True))
 
-        # Label Encoding: Sadece tam 2 benzersiz değer (binary)
+        # Label Encoding: strictly binary (2 unique values)
         if unique_count == 2:
             self.btn_label_encode.configure(state="normal", fg_color="#2563EB")
         else:
             self.btn_label_encode.configure(state="disabled", fg_color="#374151")
 
-        # One-Hot Encoding: 3 ile 20 (dahil) arası benzersiz değer
+        # One-Hot Encoding: 3 to 20 unique values
         if 3 <= unique_count <= self.MAX_ONEHOT_CATEGORIES:
             self.btn_onehot_encode.configure(state="normal", fg_color="#7C3AED")
             self.chk_drop_first.configure(state="normal")
@@ -470,18 +471,18 @@ class EncodingModal(ctk.CTkToplevel):
             self.btn_onehot_encode.configure(state="disabled", fg_color="#374151")
             self.chk_drop_first.configure(state="disabled")
 
-        # Manuel Mapping: 2 ile 40 (dahil) arası benzersiz değer
+        # Manual Mapping: 2 to 40 unique values
         if 2 <= unique_count <= self.MAX_MAPPING_CATEGORIES:
             self.btn_manual_map.configure(state="normal", fg_color="#059669")
         else:
             self.btn_manual_map.configure(state="disabled", fg_color="#374151")
 
     def _update_preview_panel(self):
-        """Sağ üst panelde seçili sütunun benzersiz değerlerini ve uygun encoding önerisini gösterir."""
+        """Displays unique values and context-aware encoding advice in the top card."""
         if not self.selected_col or self.selected_col not in self.df.columns:
-            self.lbl_preview_title.configure(text="Seçili Sütun: -", text_color="#9CA3AF")
+            self.lbl_preview_title.configure(text="Selected Column: -", text_color="#9CA3AF")
             self.lbl_preview_values.configure(
-                text="İçeriğini görmek için aşağıdan bir sütuna tıklayın."
+                text="Click a column below to inspect its unique values."
             )
             self.lbl_recommendation.configure(text="")
             return
@@ -490,44 +491,47 @@ class EncodingModal(ctk.CTkToplevel):
         unique_count = len(unique_vals)
 
         if unique_count <= 8:
-            vals_text = f"Değerler: {unique_vals}"
+            vals_text = f"Values: {unique_vals}"
         else:
-            vals_text = f"Değerler: {unique_vals[:8]} ... (+{unique_count - 8} değer daha)"
+            vals_text = f"Values: {unique_vals[:8]} ... (+{unique_count - 8} more)"
 
         self.lbl_preview_title.configure(
-            text=f"Seçili Sütun: {self.selected_col} ({unique_count} farklı değer)",
+            text=f"Selected Column: {self.selected_col} ({unique_count} unique)",
             text_color="#60A5FA",
         )
         self.lbl_preview_values.configure(text=vals_text)
 
         if unique_count == 2:
             self.lbl_recommendation.configure(
-                text="Öneri: Sadece 2 değer var — Label Encoding (0/1) veya Manuel Mapping kullanabilirsiniz.",
+                text="Tip: Binary column — use Label Encoding (0/1) or Manual Mapping.",
                 text_color="#38BDF8",
             )
         elif 3 <= unique_count <= self.MAX_ONEHOT_CATEGORIES:
             self.lbl_recommendation.configure(
-                text="Öneri: 3-20 değer var — Sırasız ise One-Hot Encoding, sıralı ise Manuel Mapping yapın.",
+                text="Tip: 3–20 values — use One-Hot Encoding for nominal data, or Manual Mapping for ordinal data.",
                 text_color="#FBBF24",
             )
         elif self.MAX_ONEHOT_CATEGORIES < unique_count <= self.MAX_MAPPING_CATEGORIES:
             self.lbl_recommendation.configure(
-                text=f"Bilgi: {self.MAX_ONEHOT_CATEGORIES}'den fazla değer var (One-Hot kapalı) — Sadece Manuel Mapping (maks. {self.MAX_MAPPING_CATEGORIES}) veya Sütunu Sil kullanabilirsiniz.",
+                text=(
+                    f"Info: Exceeds {self.MAX_ONEHOT_CATEGORIES} categories (One-Hot disabled) — "
+                    f"use Manual Mapping (max {self.MAX_MAPPING_CATEGORIES}) or Drop Column."
+                ),
                 text_color="#FB923C",
             )
         elif unique_count > self.MAX_MAPPING_CATEGORIES:
             self.lbl_recommendation.configure(
-                text=f"Uyarı: {self.MAX_MAPPING_CATEGORIES}'tan fazla benzersiz değer var — ID/isim sütunuysa silebilirsiniz.",
+                text=f"Warning: Exceeds {self.MAX_MAPPING_CATEGORIES} unique values — consider dropping if it is an ID/Name column.",
                 text_color="#EF4444",
             )
         else:
             self.lbl_recommendation.configure(
-                text="Öneri: Tek benzersiz değer var (sabit sütun) — Model için gereksizse silebilirsiniz.",
+                text="Tip: Constant column (1 unique value) — safe to drop.",
                 text_color="#9CA3AF",
             )
 
     def _commit_update(self):
-        """Veri değiştikten sonra seçimi sıfırlar, ana tabloyu ve modal listesini yeniler."""
+        """Resets selection, syncs the main DataFrame, and refreshes the column list."""
         self.selected_col = None
         self._update_action_buttons()
         self._update_preview_panel()
@@ -538,14 +542,14 @@ class EncodingModal(ctk.CTkToplevel):
         self._populate_column_list()
 
     def _drop_selected_column(self):
-        """Seçilen sütunu DataFrame'den siler."""
+        """Removes the selected column from the DataFrame."""
         if not self.selected_col or self.selected_col not in self.df.columns:
             return
 
         if len(self.df.columns) <= 1:
             messagebox.showwarning(
-                "Uyarı",
-                "Veri setindeki son sütun silinemez.",
+                "Warning",
+                "Cannot drop the last remaining column in the dataset.",
                 parent=self,
             )
             return
@@ -554,16 +558,16 @@ class EncodingModal(ctk.CTkToplevel):
         self._commit_update()
 
     def _apply_label_encoding(self):
-        """Seçili binary (2 değerli) sütunu LabelEncoder ile 0/1 tam sayılarına çevirir."""
+        """Encodes a binary (2-value) column into 0/1 integers via LabelEncoder."""
         if not self.selected_col or self.selected_col not in self.df.columns:
             return
 
         nan_count = int(self.df[self.selected_col].isna().sum())
         if nan_count > 0:
             messagebox.showwarning(
-                "Eksik Veri (NaN) Uyarısı",
-                f"'{self.selected_col}' sütununda {nan_count} adet NaN değer bulunuyor.\n"
-                "Label Encoding uygulamadan önce lütfen NaN Ayarları menüsünden eksik verileri temizleyin.",
+                "Missing Values (NaN)",
+                f"Column '{self.selected_col}' contains {nan_count} NaN values.\n"
+                "Please clean missing values in NaN Settings before applying Label Encoding.",
                 parent=self,
             )
             return
@@ -571,8 +575,8 @@ class EncodingModal(ctk.CTkToplevel):
         unique_count = int(self.df[self.selected_col].nunique(dropna=True))
         if unique_count != 2:
             messagebox.showwarning(
-                "Uygunsuz Sütun",
-                "Label Encoding sadece tam olarak 2 farklı değer içeren (binary) sütunlara uygulanabilir.",
+                "Invalid Column",
+                "Label Encoding is restricted to strictly binary (2 unique values) columns.",
                 parent=self,
             )
             return
@@ -586,7 +590,7 @@ class EncodingModal(ctk.CTkToplevel):
         self._commit_update()
 
     def _apply_onehot_encoding(self):
-        """Seçili nominal (3-20 değerli) sütunu pd.get_dummies ile 0/1 sütunlarına böler."""
+        """Applies pd.get_dummies (0/1) to a nominal column (3–20 unique values)."""
         if not self.selected_col or self.selected_col not in self.df.columns:
             return
 
@@ -594,9 +598,9 @@ class EncodingModal(ctk.CTkToplevel):
             active_target = self.parent.frames["preprocess"].combo_target.get()
             if self.selected_col == active_target:
                 messagebox.showwarning(
-                    "Hedef Sütun Uyarısı",
-                    f"'{self.selected_col}' şu an Target Column (Hedef Sütun) olarak seçili.\n"
-                    "Hedef sütuna One-Hot Encoding uygulanamaz; önce farklı bir hedef seçin.",
+                    "Target Column Protected",
+                    f"'{self.selected_col}' is currently selected as the Target Column.\n"
+                    "One-Hot Encoding cannot be applied to the target; select a different target first.",
                     parent=self,
                 )
                 return
@@ -604,9 +608,9 @@ class EncodingModal(ctk.CTkToplevel):
         nan_count = int(self.df[self.selected_col].isna().sum())
         if nan_count > 0:
             messagebox.showwarning(
-                "Eksik Veri (NaN) Uyarısı",
-                f"'{self.selected_col}' sütununda {nan_count} adet NaN değer bulunuyor.\n"
-                "One-Hot Encoding uygulamadan önce lütfen NaN Ayarları menüsünden eksik verileri temizleyin.",
+                "Missing Values (NaN)",
+                f"Column '{self.selected_col}' contains {nan_count} NaN values.\n"
+                "Please clean missing values in NaN Settings before applying One-Hot Encoding.",
                 parent=self,
             )
             return
@@ -614,18 +618,18 @@ class EncodingModal(ctk.CTkToplevel):
         unique_count = int(self.df[self.selected_col].nunique(dropna=True))
         if unique_count < 3:
             messagebox.showwarning(
-                "Uygunsuz Sütun",
-                "One-Hot Encoding en az 3 farklı değer içeren sütunlar için kullanılır.\n"
-                "2 değerli sütunlarda Label Encoding (0/1) kullanabilirsiniz.",
+                "Invalid Column",
+                "One-Hot Encoding requires at least 3 unique values.\n"
+                "Use Label Encoding (0/1) for binary columns.",
                 parent=self,
             )
             return
 
         if unique_count > self.MAX_ONEHOT_CATEGORIES:
             messagebox.showwarning(
-                "Çok Fazla Kategori",
-                f"'{self.selected_col}' sütununda {unique_count} farklı değer var.\n"
-                f"Üst sınır {self.MAX_ONEHOT_CATEGORIES} olduğu için One-Hot Encoding uygulanamaz.",
+                "Too Many Categories",
+                f"Column '{self.selected_col}' has {unique_count} unique values.\n"
+                f"One-Hot Encoding is capped at {self.MAX_ONEHOT_CATEGORIES} categories.",
                 parent=self,
             )
             return
@@ -641,16 +645,16 @@ class EncodingModal(ctk.CTkToplevel):
         self._commit_update()
 
     def _open_mapping_modal(self):
-        """Seçili sütun için Manuel Mapping alt penceresini açar."""
+        """Opens the Manual Mapping sub-modal for the selected column."""
         if not self.selected_col or self.selected_col not in self.df.columns:
             return
 
         nan_count = int(self.df[self.selected_col].isna().sum())
         if nan_count > 0:
             messagebox.showwarning(
-                "Eksik Veri (NaN) Uyarısı",
-                f"'{self.selected_col}' sütununda {nan_count} adet NaN değer bulunuyor.\n"
-                "Manuel Mapping uygulamadan önce lütfen NaN Ayarları menüsünden eksik verileri temizleyin.",
+                "Missing Values (NaN)",
+                f"Column '{self.selected_col}' contains {nan_count} NaN values.\n"
+                "Please clean missing values in NaN Settings before applying Manual Mapping.",
                 parent=self,
             )
             return
@@ -658,8 +662,8 @@ class EncodingModal(ctk.CTkToplevel):
         unique_vals = self.df[self.selected_col].dropna().unique().tolist()
         if not (2 <= len(unique_vals) <= self.MAX_MAPPING_CATEGORIES):
             messagebox.showwarning(
-                "Uygunsuz Sütun",
-                f"Manuel Mapping sadece 2 ile {self.MAX_MAPPING_CATEGORIES} arasında benzersiz değere sahip sütunlar için kullanılabilir.",
+                "Invalid Column",
+                f"Manual Mapping supports columns with 2 to {self.MAX_MAPPING_CATEGORIES} unique values.",
                 parent=self,
             )
             return
@@ -672,7 +676,7 @@ class EncodingModal(ctk.CTkToplevel):
         )
 
     def _apply_manual_mapping(self, mapping_dict):
-        """MappingModal'dan gelen {kategori: sayı} sözlüğünü seçili sütuna uygular."""
+        """Applies the user-defined {category: number} mapping to the selected column."""
         if not self.selected_col or self.selected_col not in self.df.columns:
             return
 

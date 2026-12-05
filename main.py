@@ -1,8 +1,8 @@
 import os
 import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
 import joblib
 import pandas as pd
-from tkinter import ttk, filedialog, messagebox
 import customtkinter as ctk
 from data_processor import prepare_dataframe
 from models_classification import train_classification_model
@@ -12,22 +12,22 @@ from encoding_modal import EncodingModal
 
 
 # =============================================================================
-# ANA KONTROLCÜ PENCERE (Sadece sahneleri yönetir, kendi içinde buton yoktur)
+# MAIN CONTROLLER WINDOW (Manages stages and shared in-memory DataFrames)
 # =============================================================================
-class AutoMLAppV2(ctk.CTk):
+class AutoMLApp(ctk.CTk):
     def __init__(self):
         super().__init__()
 
         ctk.set_appearance_mode("dark")
         ctk.set_default_color_theme("blue")
 
-        self.title("AutoML Studio Pro - V2.0 Prototype")
-        self.minsize(1050, 680)  # Kullanıcı tam ekrandan çıkarsa pencere çok küçülmesin
+        self.title("AutoML Studio Pro v2.0")
+        self.minsize(1050, 680)
         self.selected_file_path = None
-        self.original_df = None  # Dokunulmaz orijinal yedek
-        self.working_df = None   # Üzerinde işlem yapılacak aktif kopya
+        self.original_df = None  # Immutable backup of the loaded dataset
+        self.working_df = None   # Active in-memory DataFrame for preprocessing & training
 
-        # 3 sahneyi tek seferde oluşturup sözlükte saklıyoruz
+        # Initialize all 3 stages once and store them in a dictionary
         self.frames = {
             "upload": UploadFrame(parent=self, controller=self),
             "preprocess": PreprocessFrame(parent=self, controller=self),
@@ -37,39 +37,38 @@ class AutoMLAppV2(ctk.CTk):
         self.current_frame = None
         self.show_frame("upload")
 
-        # Pencere çizilir çizilmez tam ekran (maximized) yap
+        # Maximize window once rendered
         self.after(0, self._maximize_window)
 
     def _maximize_window(self):
-        """Windows ve Linux uyumlu şekilde pencereyi ekranı kaplayacak hale getirir."""
+        """Cross-platform window maximization (Windows, macOS, Linux X11)."""
         try:
-            self.state("zoomed")  # Windows / macOS
+            self.state("zoomed")
         except tk.TclError:
             try:
-                self.attributes("-zoomed", True)  # Linux (X11)
+                self.attributes("-zoomed", True)
             except tk.TclError:
-                # Her iki yöntem de desteklenmezse ekran çözünürlüğüne oturt
                 w = self.winfo_screenwidth()
                 h = self.winfo_screenheight()
                 self.geometry(f"{w}x{h}+0+0")
 
     def show_frame(self, frame_name):
-        """Eski sahneyi gizler, yeni sahneyi gösterir (boyut artık hiç değişmez)."""
+        """Switches the visible stage without altering window dimensions."""
         if self.current_frame is not None:
             self.current_frame.pack_forget()
 
         self.current_frame = self.frames[frame_name]
         self.current_frame.pack(fill="both", expand=True)
 
+
 # =============================================================================
-# SAHNE 1: DOSYA YÜKLEME EKRANI (Küçük ve Sade)
+# STAGE 1: DATASET UPLOAD SCREEN
 # =============================================================================
 class UploadFrame(ctk.CTkFrame):
     def __init__(self, parent, controller):
         super().__init__(parent, fg_color="transparent")
         self.controller = controller
 
-        # İçeriği pencerenin tam ortasına almak için kapsayıcı
         center_box = ctk.CTkFrame(self, fg_color="transparent")
         center_box.place(relx=0.5, rely=0.5, anchor="center")
 
@@ -82,7 +81,7 @@ class UploadFrame(ctk.CTkFrame):
 
         subtitle = ctk.CTkLabel(
             center_box,
-            text="Başlamak için bir CSV veya Excel veri seti seçin.",
+            text="Select a CSV or Excel dataset to get started.",
             font=ctk.CTkFont(size=14),
             text_color="#9CA3AF",
         )
@@ -114,7 +113,7 @@ class UploadFrame(ctk.CTkFrame):
             else:
                 df = pd.read_excel(file_path)
         except Exception as e:
-            messagebox.showerror("Okuma Hatası", f"Dosya okunamadı:\n{e}")
+            messagebox.showerror("Read Error", f"Failed to read file:\n{e}")
             return
 
         self.controller.selected_file_path = file_path
@@ -122,25 +121,28 @@ class UploadFrame(ctk.CTkFrame):
         self.controller.working_df = df.copy()
 
         file_name = os.path.basename(file_path)
-        self.controller.frames["preprocess"].load_data(file_name, self.controller.working_df)
+        self.controller.frames["preprocess"].load_data(
+            file_name, self.controller.working_df
+        )
         self.controller.show_frame("preprocess")
 
 
 # =============================================================================
-# SAHNE 2: VERİ İŞLEME VE ÖNİZLEME EKRANI (Ters T Düzeni)
+# STAGE 2: DATA PREPROCESSING & LIVE PREVIEW SCREEN
 # =============================================================================
 class PreprocessFrame(ctk.CTkFrame):
     def __init__(self, parent, controller):
         super().__init__(parent, fg_color="transparent")
         self.controller = controller
+        self.current_file_name = None
 
-        # --- ÜST BAR (Geri Dön Butonu + Seçili Dosya Adı) ---
+        # --- TOP BAR (Back Button + File Name + Reset Button) ---
         top_bar = ctk.CTkFrame(self, height=50, fg_color="transparent")
         top_bar.pack(fill="x", padx=20, pady=(14, 6))
 
         btn_back = ctk.CTkButton(
             top_bar,
-            text="← Geri Dön",
+            text="← Back",
             width=110,
             height=34,
             fg_color="#374151",
@@ -151,15 +153,15 @@ class PreprocessFrame(ctk.CTkFrame):
 
         self.lbl_file = ctk.CTkLabel(
             top_bar,
-            text="Veri Ön İşleme | Dosya: -",
+            text="Data Preprocessing | File: -",
             font=ctk.CTkFont(size=18, weight="bold"),
         )
         self.lbl_file.pack(side="left", padx=20)
 
         self.btn_reset = ctk.CTkButton(
             top_bar,
-            text="↺ Veriyi Sıfırla (Reset)",
-            width=180,
+            text="↺ Reset Data",
+            width=150,
             height=34,
             font=ctk.CTkFont(size=13, weight="bold"),
             fg_color="#B45309",
@@ -168,53 +170,52 @@ class PreprocessFrame(ctk.CTkFrame):
         )
         self.btn_reset.pack(side="right")
 
-        # --- TERS T (⊥) ANA IZGARASI ---
-        # Satır 0: Üst Sol (İşlemler) ve Üst Sağ (Tablo Önizleme) -> genişler
-        # Satır 1: Alt Bar (Target Seçimi + Eğitime Geç) -> sabit yükseklik
+        # --- MAIN INVERTED-T GRID ---
         content_grid = ctk.CTkFrame(self, fg_color="transparent")
         content_grid.pack(fill="both", expand=True, padx=20, pady=(6, 18))
 
         content_grid.grid_rowconfigure(0, weight=1)
         content_grid.grid_rowconfigure(1, weight=0)
-        content_grid.grid_columnconfigure(0, weight=1, minsize=310)  # Sol panel
-        content_grid.grid_columnconfigure(1, weight=3)               # Sağ panel (Tablo daha geniş)
+        content_grid.grid_columnconfigure(0, weight=1, minsize=310)
+        content_grid.grid_columnconfigure(1, weight=3)
 
-        # ---------------------------------------------------------------------
-        # SOL ÜST PANEL: NaN ve Mapping/Encoding Seçenekleri
-        # ---------------------------------------------------------------------
+        # --- LEFT PANEL: PREPROCESSING TOOLS ---
         left_panel = ctk.CTkFrame(content_grid, corner_radius=12)
         left_panel.grid(row=0, column=0, sticky="nsew", padx=(0, 10), pady=(0, 12))
 
         ctk.CTkLabel(
             left_panel,
-            text="Veri Düzenleme Araçları",
+            text="Preprocessing Tools",
             font=ctk.CTkFont(size=16, weight="bold"),
         ).pack(anchor="w", padx=18, pady=(18, 14))
 
-        # 1. Seçenek Kartı: NaN İşlemleri
+        # Card 1: Missing Values (NaN)
         nan_card = ctk.CTkFrame(left_panel, corner_radius=10, fg_color="#1F2937")
         nan_card.pack(fill="x", padx=16, pady=(0, 14))
 
         ctk.CTkLabel(
             nan_card,
-            text="1. Eksik Veri (NaN) İşlemleri",
+            text="1. Missing Values (NaN)",
             font=ctk.CTkFont(size=14, weight="bold"),
         ).pack(anchor="w", padx=14, pady=(12, 4))
 
         ctk.CTkLabel(
             nan_card,
-            text="Boş hücreleri silme veya doldurma ayarları.",
+            text="Drop rows or fill empty cells with mean, text, or numbers.",
             font=ctk.CTkFont(size=12),
             text_color="#9CA3AF",
+            wraplength=260,
+            justify="left",
         ).pack(anchor="w", padx=14, pady=(0, 10))
 
         ctk.CTkButton(
             nan_card,
-            text="NaN Ayarlarını Aç",
+            text="Open NaN Settings",
             height=36,
             command=self.open_nan_modal,
         ).pack(fill="x", padx=14, pady=(0, 14))
-        # 2. Seçenek Kartı: Mapping / Encoding
+
+        # Card 2: Mapping & Encoding
         enc_card = ctk.CTkFrame(left_panel, corner_radius=10, fg_color="#1F2937")
         enc_card.pack(fill="x", padx=16, pady=(0, 14))
 
@@ -226,27 +227,27 @@ class PreprocessFrame(ctk.CTkFrame):
 
         ctk.CTkLabel(
             enc_card,
-            text="Kategorik sütunları sayısala çevirme ayarları.",
+            text="Convert categorical/text columns into numeric features.",
             font=ctk.CTkFont(size=12),
             text_color="#9CA3AF",
+            wraplength=260,
+            justify="left",
         ).pack(anchor="w", padx=14, pady=(0, 10))
 
         ctk.CTkButton(
             enc_card,
-            text="Mapping / Encoding Aç",
+            text="Open Mapping & Encoding",
             height=36,
             command=self.open_encoding_modal,
         ).pack(fill="x", padx=14, pady=(0, 14))
 
-        # ---------------------------------------------------------------------
-        # SAĞ ÜST PANEL: Tablo Önizleme (İlk 20 Satır - Dark ttk.Treeview)
-        # ---------------------------------------------------------------------
+        # --- RIGHT PANEL: LIVE DATA PREVIEW (FIRST 50 ROWS) ---
         right_panel = ctk.CTkFrame(content_grid, corner_radius=12)
         right_panel.grid(row=0, column=1, sticky="nsew", padx=(10, 0), pady=(0, 12))
 
         ctk.CTkLabel(
             right_panel,
-            text="Veri Önizleme (İlk 50 Satır)",
+            text="Data Preview (First 50 Rows)",
             font=ctk.CTkFont(size=16, weight="bold"),
         ).pack(anchor="w", padx=18, pady=(16, 10))
 
@@ -255,9 +256,7 @@ class PreprocessFrame(ctk.CTkFrame):
 
         self._setup_dark_treeview(table_container)
 
-        # ---------------------------------------------------------------------
-        # ALT PANEL (Ters T Tabanı): Target Sütunu + Eğitime Geç Butonu
-        # ---------------------------------------------------------------------
+        # --- BOTTOM BAR: TARGET SELECTION + DATA EXPORT + PROCEED TO TRAINING ---
         bottom_bar = ctk.CTkFrame(content_grid, corner_radius=12, height=80)
         bottom_bar.grid(row=1, column=0, columnspan=2, sticky="ew")
 
@@ -272,18 +271,17 @@ class PreprocessFrame(ctk.CTkFrame):
             width=300,
             height=40,
             font=ctk.CTkFont(size=14),
-            values=["Survived", "Age", "Fare", "Embarked"],  # Şimdilik örnek sütunlar
+            values=["No file loaded"],
         )
         self.combo_target.pack(side="left", pady=18)
 
-        # Target seçiminin hemen sağına alt alta CSV ve Excel dışa aktarma butonları
         export_box = ctk.CTkFrame(bottom_bar, fg_color="transparent")
         export_box.pack(side="left", padx=(18, 0), pady=10)
 
         self.btn_export_csv = ctk.CTkButton(
             export_box,
-            text="📄 CSV Olarak Dışa Aktar",
-            width=180,
+            text="📄 Export as CSV",
+            width=165,
             height=26,
             font=ctk.CTkFont(size=12, weight="bold"),
             fg_color="#0D9488",
@@ -294,8 +292,8 @@ class PreprocessFrame(ctk.CTkFrame):
 
         self.btn_export_excel = ctk.CTkButton(
             export_box,
-            text="📊 Excel Olarak Dışa Aktar",
-            width=180,
+            text="📊 Export as Excel",
+            width=165,
             height=26,
             font=ctk.CTkFont(size=12, weight="bold"),
             fg_color="#059669",
@@ -306,8 +304,8 @@ class PreprocessFrame(ctk.CTkFrame):
 
         self.btn_go_train = ctk.CTkButton(
             bottom_bar,
-            text="Eğitim Aşamasına Geç →",
-            width=240,
+            text="Proceed to Training →",
+            width=230,
             height=42,
             font=ctk.CTkFont(size=15, weight="bold"),
             fg_color="#2563EB",
@@ -317,7 +315,7 @@ class PreprocessFrame(ctk.CTkFrame):
         self.btn_go_train.pack(side="right", padx=20, pady=18)
 
     def _setup_dark_treeview(self, parent):
-        """ttk.Treeview bileşenini koyu temaya giydirir (veri load_data ile gelir)."""
+        """Styles ttk.Treeview to match the dark CustomTkinter theme."""
         style = ttk.Style()
         style.theme_use("default")
         style.configure(
@@ -349,66 +347,69 @@ class PreprocessFrame(ctk.CTkFrame):
         self.tree.pack(fill="both", expand=True)
 
     def load_data(self, file_name, df):
-        """Yeni dosya seçildiğinde eski tabloyu temizler, gerçek ilk 50 satırı ve sütunları yükler."""
+        """Populates the preview table (first 50 rows) and updates target column options."""
         self.current_file_name = file_name
-        self.lbl_file.configure(text=f"Veri Ön İşleme | Dosya: {file_name}")
+        self.lbl_file.configure(text=f"Data Preprocessing | File: {file_name}")
 
-        # 1. Önceki dosyadan kalan satırları temizle
         self.tree.delete(*self.tree.get_children())
 
-        # 2. Yeni sütun başlıklarını tanımla
         columns = [str(col) for col in df.columns]
         self.tree["columns"] = columns
         for col in columns:
             self.tree.heading(col, text=col)
-            # stretch=False yapıyoruz ki çok sütunlu dosyalarda yatay kaydırma düzgün çalışsın
             self.tree.column(col, width=130, minwidth=90, anchor="center", stretch=False)
 
-        # 3. İlk 50 satırı tabloya bas (NaN hücreler ekranda net görünsün)
         preview_df = df.head(50).fillna("NaN")
         for row in preview_df.itertuples(index=False, name=None):
             self.tree.insert("", "end", values=row)
 
-        # 4. Sol alttaki Target Column menüsünü gerçek sütunlarla güncelle
         if columns:
             self.combo_target.configure(values=columns)
             self.combo_target.set(columns[-1])
 
     def open_nan_modal(self):
         if self.controller.working_df is None:
-            messagebox.showwarning("Uyarı", "Önce bir veri dosyası yüklemelisiniz.")
+            messagebox.showwarning("Warning", "Please load a dataset first.")
             return
-        NaNModal(self.controller, self.controller.working_df, on_update=self.on_data_updated)
+        NaNModal(
+            self.controller,
+            self.controller.working_df.copy(),
+            on_update=self.on_data_updated,
+        )
 
     def open_encoding_modal(self):
-     if self.controller.working_df is None:
-        messagebox.showwarning("Uyarı", "Önce bir veri dosyası yüklemelisiniz.")
-        return
-     EncodingModal(self.controller, self.controller.working_df, on_update=self.on_data_updated)
+        if self.controller.working_df is None:
+            messagebox.showwarning("Warning", "Please load a dataset first.")
+            return
+        EncodingModal(
+            self.controller,
+            self.controller.working_df.copy(),
+            on_update=self.on_data_updated,
+        )
 
     def on_data_updated(self, new_df):
-        """Modal pencerede veri değiştikçe ana veriyi ve 50 satırlık tabloyu yeniler."""
+        """Syncs modified DataFrame from modals and refreshes the preview table."""
         self.controller.working_df = new_df
         self.load_data(self.current_file_name, new_df)
 
     def reset_data(self):
-        """Tüm NaN ve Encoding/Mapping işlemlerini geri alıp tabloyu orijinal haline döndürür."""
+        """Reverts all preprocessing changes back to the original loaded DataFrame."""
         if self.controller.original_df is None:
             return
 
         if self.controller.working_df.equals(self.controller.original_df):
             messagebox.showinfo(
-                "Bilgi",
-                "Veri zaten orijinal halinde; sıfırlanacak bir değişiklik bulunmuyor.",
+                "Info",
+                "Dataset is already in its original state; no changes to reset.",
             )
             return
 
-        onay = messagebox.askyesno(
-            "Veriyi Sıfırla",
-            "Yapılan tüm NaN temizleme ve Encoding/Mapping işlemleri geri alınacak.\n"
-            "Tabloyu ilk yüklenen orijinal haline döndürmek istiyor musunuz?",
+        confirm = messagebox.askyesno(
+            "Reset Dataset",
+            "All NaN cleaning and Encoding/Mapping changes will be reverted.\n"
+            "Restore the dataset to its original state?",
         )
-        if not onay:
+        if not confirm:
             return
 
         self.controller.working_df = self.controller.original_df.copy()
@@ -421,24 +422,23 @@ class PreprocessFrame(ctk.CTkFrame):
         self.controller.show_frame("train")
 
     def export_data(self, file_format):
-        """Düzenlenen working_df tablosunu kullanıcının seçtiği konuma CSV veya Excel olarak kaydeder."""
+        """Exports the current working_df as a CSV or Excel file."""
         if self.controller.working_df is None:
-            messagebox.showwarning("Uyarı", "Dışa aktarılacak bir veri bulunamadı.")
+            messagebox.showwarning("Warning", "No dataset available to export.")
             return
 
-        # Varsayılan dosya adı önerisi (ör: titanic_cleaned.csv)
         base_name = "processed_data"
         if getattr(self, "current_file_name", None):
             base_name = f"{os.path.splitext(self.current_file_name)[0]}_cleaned"
 
         if file_format == "csv":
-            dialog_title = "CSV Olarak Kaydet"
+            dialog_title = "Save Dataset as CSV"
             default_ext = ".csv"
-            file_types = (("CSV Dosyası", "*.csv"), ("Tüm Dosyalar", "*.*"))
+            file_types = (("CSV File", "*.csv"), ("All Files", "*.*"))
         else:
-            dialog_title = "Excel Olarak Kaydet"
+            dialog_title = "Save Dataset as Excel"
             default_ext = ".xlsx"
-            file_types = (("Excel Dosyası", "*.xlsx"), ("Tüm Dosyalar", "*.*"))
+            file_types = (("Excel File", "*.xlsx"), ("All Files", "*.*"))
 
         save_path = filedialog.asksaveasfilename(
             title=dialog_title,
@@ -447,9 +447,8 @@ class PreprocessFrame(ctk.CTkFrame):
             filetypes=file_types,
         )
         if not save_path:
-            return  # Kullanıcı iptal tuşuna bastı
+            return
 
-        # Linux dosya yöneticilerinde kullanıcı uzantı yazmazsa otomatik ekle
         if not save_path.lower().endswith(default_ext):
             save_path += default_ext
 
@@ -462,38 +461,37 @@ class PreprocessFrame(ctk.CTkFrame):
                 self.controller.working_df.to_excel(save_path, index=False)
 
             messagebox.showinfo(
-                "Dışa Aktarma Başarılı",
-                f"Düzenlenen veri seti başarıyla kaydedildi:\n{save_path}",
+                "Export Successful",
+                f"Processed dataset saved successfully:\n{save_path}",
             )
         except Exception as e:
             messagebox.showerror(
-                "Kaydetme Hatası",
-                f"Dosya kaydedilirken bir hata oluştu:\n{e}",
+                "Export Error",
+                f"An error occurred while saving the file:\n{e}",
             )
 
 
 # =============================================================================
-# SAHNE 3: MODEL EĞİTİMİ VE DIŞA AKTARMA EKRANI
+# STAGE 3: MODEL TRAINING & EXPORT SCREEN
 # =============================================================================
 class TrainingFrame(ctk.CTkFrame):
     def __init__(self, parent, controller):
         super().__init__(parent, fg_color="transparent")
         self.controller = controller
 
-        # Aktif hedef sütun ve eğitilen son modeli hafızada tutuyoruz
         self.target_column = None
         self.active_pipeline = None
         self.active_model_name = None
         self.active_features = None
         self.active_task_type = None
 
-        # --- ÜST BAR (Geri Dön Butonu + Aktif Target Bilgisi) ---
+        # --- TOP BAR (Back Button + Active Target Info) ---
         top_bar = ctk.CTkFrame(self, height=50, fg_color="transparent")
         top_bar.pack(fill="x", padx=20, pady=(14, 10))
 
         btn_back = ctk.CTkButton(
             top_bar,
-            text="← Geri Dön",
+            text="← Back",
             width=110,
             height=34,
             fg_color="#374151",
@@ -504,17 +502,17 @@ class TrainingFrame(ctk.CTkFrame):
 
         self.lbl_target_info = ctk.CTkLabel(
             top_bar,
-            text="Model Eğitimi | Hedef Sütun: -",
+            text="Model Training | Target Column: -",
             font=ctk.CTkFont(size=18, weight="bold"),
         )
         self.lbl_target_info.pack(side="left", padx=20)
 
-        # --- MODEL BUTONLARI PANELİ ---
+        # --- MODEL SELECTION PANEL ---
         models_frame = ctk.CTkFrame(self, corner_radius=12)
         models_frame.pack(fill="both", expand=True, padx=24, pady=(6, 16))
         models_frame.grid_columnconfigure((0, 1, 2), weight=1)
 
-        # Classification (Mavi - 7 Model)
+        # Classification Models (Blue - 7 Models)
         ctk.CTkLabel(
             models_frame,
             text="Classification Models",
@@ -541,7 +539,7 @@ class TrainingFrame(ctk.CTkFrame):
             )
             btn.grid(row=row, column=col, columnspan=colspan, padx=12, pady=8, sticky="ew")
 
-        # Regression (Turuncu - 6 Model)
+        # Regression Models (Orange - 6 Models)
         ctk.CTkLabel(
             models_frame,
             text="Regression Models",
@@ -568,13 +566,13 @@ class TrainingFrame(ctk.CTkFrame):
             )
             btn.grid(row=row, column=col, padx=12, pady=8, sticky="ew")
 
-        # --- ALT BAR: MODEL DIŞA AKTARMA (.pkl) ---
+        # --- BOTTOM BAR: EXPORT TRAINED MODEL (.pkl) ---
         export_bar = ctk.CTkFrame(self, fg_color="transparent")
         export_bar.pack(fill="x", padx=24, pady=(0, 20))
 
         self.btn_export = ctk.CTkButton(
             export_bar,
-            text="💾 Eğitilen Modeli Dışa Aktar (.pkl)",
+            text="💾 Export Trained Model (.pkl)",
             height=46,
             font=ctk.CTkFont(size=15, weight="bold"),
             fg_color="#059669",
@@ -584,16 +582,8 @@ class TrainingFrame(ctk.CTkFrame):
         )
         self.btn_export.pack(fill="x")
 
-    def update_target_info(self, target_name):
-        """2. sahneden geçerken seçili hedefi kaydeder ve eski eğitim durumunu sıfırlar."""
-        self.target_column = target_name
-        self.lbl_target_info.configure(text=f"Model Eğitimi | Hedef Sütun: {target_name}")
-        self.active_pipeline = None
-        self.active_model_name = None
-        self.btn_export.configure(state="disabled")
-
     def clear_trained_model(self):
-        """Eğitilmiş model hafızasını temizler ve dışa aktarma butonunu kilitler."""
+        """Clears cached model state and locks the export button."""
         self.active_pipeline = None
         self.active_model_name = None
         self.active_features = None
@@ -601,27 +591,29 @@ class TrainingFrame(ctk.CTkFrame):
         self.btn_export.configure(state="disabled")
 
     def update_target_info(self, target_name):
-        """2. sahneden geçerken seçili hedefi kaydeder ve eski eğitim durumunu sıfırlar."""
+        """Stores the selected target column and resets any previous model state."""
         self.target_column = target_name
-        self.lbl_target_info.configure(text=f"Model Eğitimi | Hedef Sütun: {target_name}")
+        self.lbl_target_info.configure(text=f"Model Training | Target Column: {target_name}")
         self.clear_trained_model()
 
     def run_model(self, train_func, model_name, task_type):
         working_df = self.controller.working_df
         if working_df is None or not self.target_column:
-            messagebox.showerror("Missing Information", "Lütfen önce veri dosyası ve hedef sütun seçin!")
+            messagebox.showerror(
+                "Missing Information",
+                "Please load a dataset and select a target column first.",
+            )
             return
 
-        # Şimdilik V1.2'deki data_processor'ı kullanıyoruz; 2. sahne bitince burası RAM'deki veriden çekecek
-        basarili_mi, sonuc = prepare_dataframe(working_df, self.target_column)
-        if not basarili_mi:
-            messagebox.showerror("Data Error", sonuc)
+        success, result = prepare_dataframe(working_df, self.target_column)
+        if not success:
+            messagebox.showerror("Data Validation Error", result)
             return
 
-        X, y = sonuc
+        X, y = result
 
         try:
-            metrikler, pipeline = train_func(X, y, model_name)
+            metrics, pipeline = train_func(X, y, model_name)
             self.active_pipeline = pipeline
             self.active_model_name = model_name
             self.active_features = X.columns.tolist()
@@ -629,42 +621,46 @@ class TrainingFrame(ctk.CTkFrame):
             self.btn_export.configure(state="normal")
 
             if task_type.lower() == "classification":
-                f1, auc, cm = metrikler["F1"], metrikler["AUC"], metrikler["CM"]
-                skor = f1
-                mesaj = f"F1 Score: {f1:.4f}\nAUC: {auc}\n\nConfusion Matrix:\n{cm}"
+                f1, auc, cm = metrics["F1"], metrics["AUC"], metrics["CM"]
+                score = f1
+                message = f"F1 Score: {f1:.4f}\nAUC: {auc}\n\nConfusion Matrix:\n{cm}"
             else:
-                r2, mae, mse = metrikler["R2"], metrikler["MAE"], metrikler["MSE"]
-                skor = r2
-                mesaj = f"R2 Score: {r2:.4f}\nMAE: {mae:.4f}\nMSE: {mse:.4f}"
+                r2, mae, mse = metrics["R2"], metrics["MAE"], metrics["MSE"]
+                score = r2
+                message = f"R2 Score: {r2:.4f}\nMAE: {mae:.4f}\nMSE: {mse:.4f}"
 
-            if skor >= 0.80:
-                messagebox.showinfo("Model Success!", f"Great! {model_name} trained successfully.\n\n{mesaj}")
+            if score >= 0.80:
+                messagebox.showinfo(
+                    "Model Success!",
+                    f"Great! {model_name} trained successfully.\n\n{message}",
+                )
             else:
-                messagebox.showwarning("Low Score", f"{model_name} trained but score is low.\n\n{mesaj}")
+                messagebox.showwarning(
+                    "Low Score",
+                    f"{model_name} trained, but the score is below 0.80.\n\n{message}",
+                )
 
         except Exception as e:
-            messagebox.showerror("Engine Error", f"Error:\n{str(e)}")
+            messagebox.showerror("Engine Error", f"Training failed:\n{str(e)}")
 
     def export_model(self):
-        """Eğitilmiş pipeline'ı meta verileriyle birlikte .pkl dosyası olarak diske kaydeder."""
+        """Serializes the trained pipeline along with feature metadata into a .pkl bundle."""
         if self.active_pipeline is None:
-            messagebox.showwarning("Uyarı", "Dışa aktarılacak eğitilmiş bir model bulunamadı.")
+            messagebox.showwarning("Warning", "No trained model available to export.")
             return
 
-        # Model adından temiz dosya adı üret (Örn: random_forest_classifier_model.pkl)
         safe_name = self.active_model_name.lower().replace(" ", "_")
         default_filename = f"{safe_name}_model.pkl"
 
         save_path = filedialog.asksaveasfilename(
-            title="Eğitilen Modeli Kaydet (.pkl)",
+            title="Save Trained Model (.pkl)",
             initialfile=default_filename,
             defaultextension=".pkl",
-            filetypes=(("Pickle / Joblib Model", "*.pkl"), ("Tüm Dosyalar", "*.*")),
+            filetypes=(("Pickle / Joblib Model", "*.pkl"), ("All Files", "*.*")),
         )
         if not save_path:
-            return  # Kullanıcı iptal etti
+            return
 
-        # Linux dosya yöneticisinde kullanıcı uzantı yazmazsa otomatik tamamla
         if not save_path.lower().endswith(".pkl"):
             save_path += ".pkl"
 
@@ -679,17 +675,17 @@ class TrainingFrame(ctk.CTkFrame):
         try:
             joblib.dump(model_bundle, save_path)
             messagebox.showinfo(
-                "Model Dışa Aktarıldı",
-                f"'{self.active_model_name}' başarıyla paketlenip kaydedildi:\n{save_path}\n\n"
-                f"Paket İçeriği: Model Pipeline + {len(self.active_features)} Özellik Sütunu",
+                "Model Exported",
+                f"'{self.active_model_name}' was bundled and saved successfully:\n{save_path}\n\n"
+                f"Bundle Contents: Trained Pipeline + {len(self.active_features)} Feature Columns",
             )
         except Exception as e:
             messagebox.showerror(
-                "Dışa Aktarma Hatası",
-                f"Model kaydedilirken bir hata oluştu:\n{e}",
+                "Export Error",
+                f"An error occurred while saving the model:\n{e}",
             )
 
 
 if __name__ == "__main__":
-    app = AutoMLAppV2()
+    app = AutoMLApp()
     app.mainloop()

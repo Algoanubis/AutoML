@@ -5,16 +5,18 @@ import pandas as pd
 
 
 class NaNModal(ctk.CTkToplevel):
+    """Modal window for inspecting and handling missing (NaN) values per column."""
+
     def __init__(self, parent, df, on_update=None):
         super().__init__(parent)
         self.parent = parent
         self.df = df
-        self.on_update = on_update  # Ana ekrandaki veriyi ve tabloyu güncelleyen köprü fonksiyon
+        self.on_update = on_update  # Callback to sync working_df and preview table
 
         self.selected_col = None
-        self.row_widgets = {}  # Hangi satırın seçili olduğunu boyamak için referans sözlüğü
+        self.row_widgets = {}  # Tracks row widgets for active selection highlight
 
-        self.title("NaN İşlemleri Menüsü")
+        self.title("Missing Values (NaN) Settings")
         self.minsize(820, 600)
 
         self.transient(parent)
@@ -23,7 +25,7 @@ class NaNModal(ctk.CTkToplevel):
         self.after(50, self._resize_and_focus)
 
     def _resize_and_focus(self):
-        """Ana pencerenin %65'i boyutuna getirir, tam ortalar ve öne alır."""
+        """Sizes the modal to 65% of the parent window, centers it, and grabs focus."""
         parent_w = self.parent.winfo_width()
         parent_h = self.parent.winfo_height()
         parent_x = self.parent.winfo_rootx()
@@ -44,27 +46,27 @@ class NaNModal(ctk.CTkToplevel):
             pass
 
     def _build_ui(self):
-        # --- BAŞLIK ---
+        # --- HEADER ---
         header = ctk.CTkLabel(
             self,
-            text="NaN İşlemleri Menüsü",
+            text="Missing Values (NaN) Settings",
             font=ctk.CTkFont(size=22, weight="bold"),
         )
         header.pack(anchor="w", padx=24, pady=(20, 14))
 
-        # --- 1. GENEL ÖZET VE AKSİYON KARTI (Sol: İstatistik | Sağ: 4 Seçenekli Alan) ---
+        # --- 1. SUMMARY & ACTION CARD ---
         summary_card = ctk.CTkFrame(self, corner_radius=12, fg_color="#1F2937")
         summary_card.pack(fill="x", padx=24, pady=(0, 16))
         summary_card.grid_columnconfigure(0, weight=1)
         summary_card.grid_columnconfigure(1, weight=1)
 
-        # Sol Taraf: Toplam NaN Satır İstatistiği
+        # Left: Total rows containing at least one NaN
         stats_frame = ctk.CTkFrame(summary_card, fg_color="transparent")
         stats_frame.grid(row=0, column=0, sticky="w", padx=18, pady=14)
 
         ctk.CTkLabel(
             stats_frame,
-            text="En Az Bir NaN Değeri Barındıran Toplam Satır Sayısı",
+            text="Total Rows Containing at Least One NaN Value",
             font=ctk.CTkFont(size=13),
             text_color="#9CA3AF",
         ).pack(anchor="w", pady=(0, 4))
@@ -76,29 +78,29 @@ class NaNModal(ctk.CTkToplevel):
         )
         self.lbl_summary_value.pack(anchor="w")
 
-        # Sağ Taraf: Sütun Seçilince Açılacak Kontrol Paneli
+        # Right: Column action controls
         self.actions_frame = ctk.CTkFrame(summary_card, fg_color="transparent")
         self.actions_frame.grid(row=0, column=1, sticky="e", padx=18, pady=12)
 
         self.lbl_selected_info = ctk.CTkLabel(
             self.actions_frame,
-            text="İşlem yapmak için aşağıdan bir sütuna tıklayın.",
+            text="Click a column below to manage its missing values.",
             font=ctk.CTkFont(size=12),
             text_color="#9CA3AF",
         )
         self.lbl_selected_info.pack(anchor="e", pady=(0, 8))
 
-        # Tüm işlem kontrollerini tutan kapsayıcı (Sütun seçilene kadar gizli durur)
+        # Action controls container (hidden until a column is selected)
         self.controls_container = ctk.CTkFrame(self.actions_frame, fg_color="transparent")
 
-        # --- SATIR 1: Hızlı Butonlar (Ortalama ile Doldur | NaN Satırlarını Sil) ---
+        # Row 1: Quick actions (Fill with Mean | Drop NaN Rows)
         quick_buttons_row = ctk.CTkFrame(self.controls_container, fg_color="transparent")
         quick_buttons_row.pack(fill="x", pady=(0, 8))
         quick_buttons_row.grid_columnconfigure((0, 1), weight=1)
 
         self.btn_fill_mean = ctk.CTkButton(
             quick_buttons_row,
-            text="Ortalama ile Doldur",
+            text="Fill with Mean",
             height=34,
             font=ctk.CTkFont(size=12, weight="bold"),
             fg_color="#2563EB",
@@ -109,7 +111,7 @@ class NaNModal(ctk.CTkToplevel):
 
         self.btn_drop_nan = ctk.CTkButton(
             quick_buttons_row,
-            text="NaN Satırlarını Sil",
+            text="Drop NaN Rows",
             height=34,
             font=ctk.CTkFont(size=12, weight="bold"),
             fg_color="#DC2626",
@@ -118,7 +120,7 @@ class NaNModal(ctk.CTkToplevel):
         )
         self.btn_drop_nan.grid(row=0, column=1, padx=0, sticky="ew")
 
-        # --- SATIR 2: 3. Seçenek (Metin / String Değeri ile Doldurma) ---
+        # Row 2: Fill with custom text/string
         str_row = ctk.CTkFrame(self.controls_container, fg_color="transparent")
         str_row.pack(fill="x", pady=(0, 8))
 
@@ -126,7 +128,7 @@ class NaNModal(ctk.CTkToplevel):
             str_row,
             width=220,
             height=34,
-            placeholder_text="Boşluklara yazı değeri girin",
+            placeholder_text="Enter text value for NaNs",
             font=ctk.CTkFont(size=12),
         )
         self.entry_str_fill.pack(side="left", padx=(0, 6))
@@ -134,7 +136,7 @@ class NaNModal(ctk.CTkToplevel):
 
         self.btn_fill_str = ctk.CTkButton(
             str_row,
-            text="Yazı ile Doldur",
+            text="Fill with Text",
             width=125,
             height=34,
             font=ctk.CTkFont(size=12, weight="bold"),
@@ -144,7 +146,7 @@ class NaNModal(ctk.CTkToplevel):
         )
         self.btn_fill_str.pack(side="left")
 
-        # --- SATIR 3: 4. Seçenek (Sayı / Int-Float Değeri ile Doldurma) ---
+        # Row 3: Fill with custom numeric value (int/float)
         num_row = ctk.CTkFrame(self.controls_container, fg_color="transparent")
         num_row.pack(fill="x")
 
@@ -152,7 +154,7 @@ class NaNModal(ctk.CTkToplevel):
             num_row,
             width=220,
             height=34,
-            placeholder_text="Boşluğa bir sayı değeri girin",
+            placeholder_text="Enter numeric value for NaNs",
             font=ctk.CTkFont(size=12),
         )
         self.entry_num_fill.pack(side="left", padx=(0, 6))
@@ -160,7 +162,7 @@ class NaNModal(ctk.CTkToplevel):
 
         self.btn_fill_num = ctk.CTkButton(
             num_row,
-            text="Sayı ile Doldur",
+            text="Fill with Number",
             width=125,
             height=34,
             font=ctk.CTkFont(size=12, weight="bold"),
@@ -170,22 +172,21 @@ class NaNModal(ctk.CTkToplevel):
         )
         self.btn_fill_num.pack(side="left")
 
-        # --- 2. SÜTUN BAZLI NaN DAĞILIMI (Tıklanabilir Liste) ---
+        # --- 2. COLUMN-LEVEL NaN DISTRIBUTION LIST ---
         ctk.CTkLabel(
             self,
-            text="Sütun Bazlı Eksik Veri (NaN) Sayıları (İşlem için sütuna tıklayın)",
+            text="Missing Values (NaN) by Column (Click a column to edit)",
             font=ctk.CTkFont(size=15, weight="bold"),
         ).pack(anchor="w", padx=24, pady=(4, 8))
 
         self.list_frame = ctk.CTkScrollableFrame(self, corner_radius=12)
         self.list_frame.pack(fill="both", expand=True, padx=24, pady=(0, 20))
 
-        # İlk çizim
         self._refresh_summary()
         self._populate_column_list()
 
     def _is_numeric_column(self, col_name):
-        """Sütunun gerçek sayısal (int/float) olup olmadığını kontrol eder (bool hariç)."""
+        """Checks whether a column is truly numeric (int/float, excluding bool)."""
         series = self.df[col_name]
         return (
             pd.api.types.is_numeric_dtype(series)
@@ -193,19 +194,19 @@ class NaNModal(ctk.CTkToplevel):
         )
 
     def _refresh_summary(self):
-        """Üstteki toplam NaN satır sayısını ve yüzdesini güncel veriye göre yeniler."""
+        """Updates the top summary counter and percentage of rows with NaNs."""
         total_rows = len(self.df)
         nan_row_count = int(self.df.isna().any(axis=1).sum())
         nan_ratio = (nan_row_count / total_rows * 100) if total_rows > 0 else 0.0
 
         summary_color = "#EF4444" if nan_row_count > 0 else "#10B981"
         self.lbl_summary_value.configure(
-            text=f"{nan_row_count} / {total_rows} satır  (%{nan_ratio:.1f})",
+            text=f"{nan_row_count} / {total_rows} rows  ({nan_ratio:.1f}%)",
             text_color=summary_color,
         )
 
     def _populate_column_list(self):
-        """Sütun listesini temizleyip güncel NaN sayılarıyla yeniden çizer."""
+        """Rebuilds the scrollable column list with current NaN counts."""
         for widget in self.list_frame.winfo_children():
             widget.destroy()
         self.row_widgets.clear()
@@ -236,7 +237,7 @@ class NaNModal(ctk.CTkToplevel):
             lbl_name.pack(side="left", padx=14, pady=10)
 
             badge_color = "#F59E0B" if nan_count > 0 else "#10B981"
-            badge_text = f"{nan_count} adet NaN" if nan_count > 0 else "0 (Temiz)"
+            badge_text = f"{nan_count} NaNs" if nan_count > 0 else "0 (Clean)"
 
             lbl_badge = ctk.CTkLabel(
                 row_box,
@@ -254,15 +255,15 @@ class NaNModal(ctk.CTkToplevel):
             self.row_widgets[col_name] = row_box
 
     def _update_selected_column_state(self):
-        """Seçili sütunun tipine göre başlık etiketini ve Ortalama butonunu günceller."""
+        """Updates the selected column label and enables/disables the Mean button."""
         if not self.selected_col or self.selected_col not in self.df.columns:
             return
 
         is_numeric = self._is_numeric_column(self.selected_col)
-        tip_etiketi = "Sayısal" if is_numeric else "Metin/Kategorik"
+        dtype_label = "Numeric" if is_numeric else "Text / Categorical"
 
         self.lbl_selected_info.configure(
-            text=f"Seçili Sütun: {self.selected_col} ({tip_etiketi})",
+            text=f"Selected Column: {self.selected_col} ({dtype_label})",
             text_color="#60A5FA",
             font=ctk.CTkFont(size=13, weight="bold"),
         )
@@ -273,7 +274,7 @@ class NaNModal(ctk.CTkToplevel):
             self.btn_fill_mean.configure(state="disabled", fg_color="#374151")
 
     def _select_column(self, col_name):
-        """Tıklanan sütunu vurgular, tipine göre butonları ayarlar ve kontrol panelini açar."""
+        """Highlights the clicked column and reveals the action controls."""
         if self.selected_col in self.row_widgets:
             self.row_widgets[self.selected_col].configure(
                 fg_color="#262626", border_width=0
@@ -292,7 +293,7 @@ class NaNModal(ctk.CTkToplevel):
             self.controls_container.pack(anchor="e")
 
     def _commit_update(self):
-        """Veri değiştikten sonra ana ekranı, özeti, listeyi ve sütun tipini tek yerden yeniler."""
+        """Syncs changes back to the main window and refreshes modal UI."""
         if self.on_update:
             self.on_update(self.df)
         self._refresh_summary()
@@ -300,15 +301,15 @@ class NaNModal(ctk.CTkToplevel):
         self._update_selected_column_state()
 
     def _drop_selected_nan(self):
-        """1. Seçenek: Seçili sütunda NaN barındıran satırları subset ile siler."""
+        """Drops rows where the selected column has a NaN value."""
         if not self.selected_col:
             return
 
         nan_count = int(self.df[self.selected_col].isna().sum())
         if nan_count == 0:
             messagebox.showinfo(
-                "Bilgi",
-                f"'{self.selected_col}' sütununda silinecek NaN değer bulunmuyor.",
+                "Info",
+                f"Column '{self.selected_col}' has no missing (NaN) values to drop.",
                 parent=self,
             )
             return
@@ -317,14 +318,14 @@ class NaNModal(ctk.CTkToplevel):
         self._commit_update()
 
     def _fill_with_mean(self):
-        """2. Seçenek: Seçili sayısal sütundaki NaN değerlerini ortalama ile doldurur."""
+        """Fills missing values in the selected numeric column with its mean."""
         if not self.selected_col:
             return
 
         if not self._is_numeric_column(self.selected_col):
             messagebox.showwarning(
-                "Uyarı",
-                f"'{self.selected_col}' sütunu sayısal değil; ortalama ile doldurulamaz.",
+                "Warning",
+                f"Column '{self.selected_col}' is not numeric and cannot be filled with mean.",
                 parent=self,
             )
             return
@@ -332,8 +333,8 @@ class NaNModal(ctk.CTkToplevel):
         nan_count = int(self.df[self.selected_col].isna().sum())
         if nan_count == 0:
             messagebox.showinfo(
-                "Bilgi",
-                f"'{self.selected_col}' sütununda doldurulacak NaN değer bulunmuyor.",
+                "Info",
+                f"Column '{self.selected_col}' has no missing (NaN) values to fill.",
                 parent=self,
             )
             return
@@ -341,8 +342,8 @@ class NaNModal(ctk.CTkToplevel):
         mean_val = self.df[self.selected_col].mean()
         if pd.isna(mean_val):
             messagebox.showwarning(
-                "Uyarı",
-                f"'{self.selected_col}' sütununun tamamı boş olduğu için ortalama hesaplanamadı.",
+                "Warning",
+                f"Column '{self.selected_col}' is completely empty; mean cannot be computed.",
                 parent=self,
             )
             return
@@ -352,15 +353,15 @@ class NaNModal(ctk.CTkToplevel):
         self._commit_update()
 
     def _fill_with_string(self):
-        """3. Seçenek: Kullanıcının girdiği her şeyi kesin string (str) olarak NaN'lara atar."""
+        """Fills missing values strictly as string (str) values."""
         if not self.selected_col:
             return
 
         nan_count = int(self.df[self.selected_col].isna().sum())
         if nan_count == 0:
             messagebox.showinfo(
-                "Bilgi",
-                f"'{self.selected_col}' sütununda doldurulacak NaN değer bulunmuyor.",
+                "Info",
+                f"Column '{self.selected_col}' has no missing (NaN) values to fill.",
                 parent=self,
             )
             return
@@ -368,17 +369,15 @@ class NaNModal(ctk.CTkToplevel):
         raw_text = self.entry_str_fill.get()
         if raw_text.strip() == "":
             messagebox.showwarning(
-                "Uyarı",
-                "Lütfen boşluklara yazılacak bir yazı değeri giriniz.",
+                "Warning",
+                "Please enter a text value to fill missing cells.",
                 parent=self,
             )
             return
 
-        # Kullanıcı 5 bile yazsa kesinlikle string ("5") olarak saklanır
         str_val = str(raw_text)
 
         self.df = self.df.copy()
-        # Sayısal bir sütuna metin yazarken Pandas tip hatası vermesin diye object'e çeviriyoruz
         if pd.api.types.is_numeric_dtype(self.df[self.selected_col]):
             self.df[self.selected_col] = self.df[self.selected_col].astype(object)
 
@@ -387,15 +386,15 @@ class NaNModal(ctk.CTkToplevel):
         self._commit_update()
 
     def _fill_with_number(self):
-        """4. Seçenek: Girdide '.' veya ',' varsa float, yoksa int olarak NaN'lara atar."""
+        """Fills missing values with a parsed int or float number."""
         if not self.selected_col:
             return
 
         nan_count = int(self.df[self.selected_col].isna().sum())
         if nan_count == 0:
             messagebox.showinfo(
-                "Bilgi",
-                f"'{self.selected_col}' sütununda doldurulacak NaN değer bulunmuyor.",
+                "Info",
+                f"Column '{self.selected_col}' has no missing (NaN) values to fill.",
                 parent=self,
             )
             return
@@ -403,13 +402,12 @@ class NaNModal(ctk.CTkToplevel):
         raw_text = self.entry_num_fill.get().strip()
         if not raw_text:
             messagebox.showwarning(
-                "Uyarı",
-                "Lütfen boşluğa yazılacak bir sayı değeri giriniz.",
+                "Warning",
+                "Please enter a numeric value to fill missing cells.",
                 parent=self,
             )
             return
 
-        # Nokta veya virgül kontrolü: varsa float, yoksa int
         try:
             if "." in raw_text or "," in raw_text:
                 parsed_val = float(raw_text.replace(",", "."))
@@ -419,8 +417,8 @@ class NaNModal(ctk.CTkToplevel):
                 parsed_val = int(raw_text)
         except ValueError:
             messagebox.showwarning(
-                "Geçersiz Girdi",
-                "Lütfen sayı değeri giriniz.",
+                "Invalid Input",
+                "Please enter a valid numeric value.",
                 parent=self,
             )
             return
