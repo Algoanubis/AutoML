@@ -1,5 +1,6 @@
 import os
 import tkinter as tk
+import joblib
 import pandas as pd
 from tkinter import ttk, filedialog, messagebox
 import customtkinter as ctk
@@ -412,6 +413,7 @@ class PreprocessFrame(ctk.CTkFrame):
 
         self.controller.working_df = self.controller.original_df.copy()
         self.load_data(self.current_file_name, self.controller.working_df)
+        self.controller.frames["train"].clear_trained_model()
 
     def go_to_training(self):
         selected_target = self.combo_target.get()
@@ -482,6 +484,8 @@ class TrainingFrame(ctk.CTkFrame):
         self.target_column = None
         self.active_pipeline = None
         self.active_model_name = None
+        self.active_features = None
+        self.active_task_type = None
 
         # --- ÜST BAR (Geri Dön Butonu + Aktif Target Bilgisi) ---
         top_bar = ctk.CTkFrame(self, height=50, fg_color="transparent")
@@ -576,9 +580,7 @@ class TrainingFrame(ctk.CTkFrame):
             fg_color="#059669",
             hover_color="#047857",
             state="disabled",
-            command=lambda: messagebox.showinfo(
-                "Export", f"{self.active_model_name} pipeline .pkl olarak kaydedilecek!"
-            ),
+            command=self.export_model,
         )
         self.btn_export.pack(fill="x")
 
@@ -589,6 +591,20 @@ class TrainingFrame(ctk.CTkFrame):
         self.active_pipeline = None
         self.active_model_name = None
         self.btn_export.configure(state="disabled")
+
+    def clear_trained_model(self):
+        """Eğitilmiş model hafızasını temizler ve dışa aktarma butonunu kilitler."""
+        self.active_pipeline = None
+        self.active_model_name = None
+        self.active_features = None
+        self.active_task_type = None
+        self.btn_export.configure(state="disabled")
+
+    def update_target_info(self, target_name):
+        """2. sahneden geçerken seçili hedefi kaydeder ve eski eğitim durumunu sıfırlar."""
+        self.target_column = target_name
+        self.lbl_target_info.configure(text=f"Model Eğitimi | Hedef Sütun: {target_name}")
+        self.clear_trained_model()
 
     def run_model(self, train_func, model_name, task_type):
         working_df = self.controller.working_df
@@ -608,6 +624,8 @@ class TrainingFrame(ctk.CTkFrame):
             metrikler, pipeline = train_func(X, y, model_name)
             self.active_pipeline = pipeline
             self.active_model_name = model_name
+            self.active_features = X.columns.tolist()
+            self.active_task_type = task_type
             self.btn_export.configure(state="normal")
 
             if task_type.lower() == "classification":
@@ -626,6 +644,50 @@ class TrainingFrame(ctk.CTkFrame):
 
         except Exception as e:
             messagebox.showerror("Engine Error", f"Error:\n{str(e)}")
+
+    def export_model(self):
+        """Eğitilmiş pipeline'ı meta verileriyle birlikte .pkl dosyası olarak diske kaydeder."""
+        if self.active_pipeline is None:
+            messagebox.showwarning("Uyarı", "Dışa aktarılacak eğitilmiş bir model bulunamadı.")
+            return
+
+        # Model adından temiz dosya adı üret (Örn: random_forest_classifier_model.pkl)
+        safe_name = self.active_model_name.lower().replace(" ", "_")
+        default_filename = f"{safe_name}_model.pkl"
+
+        save_path = filedialog.asksaveasfilename(
+            title="Eğitilen Modeli Kaydet (.pkl)",
+            initialfile=default_filename,
+            defaultextension=".pkl",
+            filetypes=(("Pickle / Joblib Model", "*.pkl"), ("Tüm Dosyalar", "*.*")),
+        )
+        if not save_path:
+            return  # Kullanıcı iptal etti
+
+        # Linux dosya yöneticisinde kullanıcı uzantı yazmazsa otomatik tamamla
+        if not save_path.lower().endswith(".pkl"):
+            save_path += ".pkl"
+
+        model_bundle = {
+            "model": self.active_pipeline,
+            "model_name": self.active_model_name,
+            "task_type": self.active_task_type,
+            "target_column": self.target_column,
+            "features": self.active_features,
+        }
+
+        try:
+            joblib.dump(model_bundle, save_path)
+            messagebox.showinfo(
+                "Model Dışa Aktarıldı",
+                f"'{self.active_model_name}' başarıyla paketlenip kaydedildi:\n{save_path}\n\n"
+                f"Paket İçeriği: Model Pipeline + {len(self.active_features)} Özellik Sütunu",
+            )
+        except Exception as e:
+            messagebox.showerror(
+                "Dışa Aktarma Hatası",
+                f"Model kaydedilirken bir hata oluştu:\n{e}",
+            )
 
 
 if __name__ == "__main__":
