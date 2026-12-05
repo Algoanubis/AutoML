@@ -1,61 +1,69 @@
 import pandas as pd
-import os
 
-def load_and_prepare_data(file_path, target_column):
 
+def prepare_dataframe(df, target_column):
     """
-    Reads the CSV or Excel file chosen by the user, splits the target column, and returns X and y ready for modeling.
+    Validates the in-memory working_df from Stage 2 and splits it into
+    model-ready (X, y) pairs.
     """
-    # 1. Fetches the file extension (.csv or .xlsx) 
-    _, file_extension = os.path.splitext(file_path)
-    
-    try:
-        # 2. Read the file with pandas according to its formats
-        if file_extension.lower() == '.csv':
-            df = pd.read_csv(file_path)
-        elif file_extension.lower() in ['.xls', '.xlsx']:
-            df = pd.read_excel(file_path)
-        else:
-            # If it is neither CSV nor Excel, send 'False' and an error message
-            return False, "Error: Only files with .csv or .xlsx extensions are supported!"
-        target = str(target_column).strip()
-        df.columns = df.columns.astype(str).str.strip()
-        # 3. Does the target column entered by the user in the interface actually exist in the table?
-        if target not in df.columns:
-            return False, f"Error: 'A column named {target}' was not found!"
-        
-        df = df.dropna()
+    if df is None or df.empty:
+        return False, "The dataset is empty or has not been loaded yet."
 
-        y = df[target]
-        X_numeric = df.drop(columns= [target])
+    work_df = df.copy()
+    target = str(target_column).strip()
+    work_df.columns = work_df.columns.astype(str).str.strip()
 
-        X = X_numeric.select_dtypes(include=['int64', 'float64', 'int32', 'float32'])
+    # 1. Verify target column exists
+    if target not in work_df.columns:
+        return False, f"Target column '{target}' was not found in the dataset."
 
-        if X.empty:
-            return False, "Error: Feature columns must be numeric!"
-            
-        return True, (X, y)
-        
-    except Exception as e:
-        return False, f"An error occurred while reading the file: {str(e)}"
+    # 2. Check for missing values (NaN) in the target column
+    target_nans = int(work_df[target].isna().sum())
+    if target_nans > 0:
+        return False, (
+            f"Target column '{target}' contains {target_nans} missing (NaN) values.\n"
+            "Please return to Preprocessing and clean missing values via NaN Settings."
+        )
 
+    y = work_df[target]
+    X = work_df.drop(columns=[target])
 
+    # 3. Ensure target column is numeric (required for XGBoost/LightGBM and metrics)
+    if pd.api.types.is_bool_dtype(y):
+        y = y.astype(int)
+    elif not pd.api.types.is_numeric_dtype(y):
+        return False, (
+            f"Target column '{target}' is still text/categorical.\n"
+            "Please convert it to numeric in Mapping & Encoding "
+            "(using Label Encoding or Manual Mapping)."
+        )
 
-def get_column_names(file_path):
-    """
-    Reads only the headers (column names) of the file.
-    Since it doesn't load the entire data, it runs instantly.
-    """
-    _, file_extension = os.path.splitext(file_path)
-    try:
-        if file_extension.lower() == '.csv':
-            # Reads only the 0th row (headers), works at light speed even on massive files
-            df = pd.read_csv(file_path, nrows=0) 
-        elif file_extension.lower() in ['.xls', '.xlsx']:
-            df = pd.read_excel(file_path, nrows=0)
-        else:
-            return False, []
-            
-        return True, list(df.columns)
-    except Exception:
-        return False, []
+    # 4. Check for remaining NaN values in features (X)
+    total_x_nans = int(X.isna().sum().sum())
+    if total_x_nans > 0:
+        nan_cols = X.columns[X.isna().any()].tolist()
+        return False, (
+            f"Feature columns still contain {total_x_nans} missing (NaN) values.\n"
+            f"Affected columns: {', '.join(nan_cols[:5])}\n\n"
+            "Please return to Preprocessing and clean them via NaN Settings."
+        )
+
+    # 5. Check for unencoded text/categorical columns in features (X)
+    cat_cols = X.select_dtypes(include=["object", "string", "category"]).columns.tolist()
+    if cat_cols:
+        return False, (
+            "The following categorical/text columns must be encoded or dropped before training:\n"
+            f"{', '.join(cat_cols[:6])}\n\n"
+            "Please return to Preprocessing and handle them in Mapping & Encoding."
+        )
+
+    # 6. Convert any boolean columns to 0/1 integers
+    bool_cols = X.select_dtypes(include=["bool"]).columns
+    if len(bool_cols) > 0:
+        X[bool_cols] = X[bool_cols].astype(int)
+
+    X = X.select_dtypes(include=["number"])
+    if X.empty:
+        return False, "No numeric feature columns are available for training."
+
+    return True, (X, y)
