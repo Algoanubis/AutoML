@@ -1,38 +1,109 @@
 # AutoML Studio Pro 🚀
 
-AutoML Studio Pro is a professional desktop application built with Python and `CustomTkinter` that allows users to train Machine Learning models without writing a single line of code. With its user-friendly interface, you can seamlessly load datasets, select target columns, and instantly view model performances with advanced analysis metrics.
+A desktop Machine Learning application built with **Python**, **CustomTkinter**, and **Scikit-learn**. You can load CSV or Excel datasets, clean missing values, convert text columns into numbers, train 13 different ML models, and export your trained model as a `.pkl` file without writing code.
 
-## 🌟 Advanced Features
-- **Modular & DRY Architecture:** Cleanly separated into GUI (`main_gui.py`), Data Processing (`data_processor.py`), and ML Engines (`models_classification.py`, `models_regression.py`), powered by unified Scikit-learn `Pipeline` workflows.
-- **13 Core Algorithms:** Performs Classification (Logistic Regression, SVC, Gaussian Naive Bayes, KNN Classifier, Random Forest Classifier, XGBoost Classifier, LightGBM Classifier) and Regression (Linear Regression, SVR, KNN Regression, Random Forest Regression, XGBoost Regression, LightGBM Regression) tasks with a single click.
-- **Auto-Scaling & Target Safeguards:** Encapsulates `StandardScaler` inside model pipelines to prevent mathematical crashes in distance-based models (SVC/SVR/KNN), applies `LabelEncoder` on classification targets for seamless XGBoost compatibility, and validates numeric targets for regression tasks.
-- **Comprehensive Model Analysis:** Evaluates models using a true data scientist approach rather than a single score, providing detailed reports:
-  - **For Classification:** `Weighted F1-Score` for imbalanced datasets, `AUC (Area Under the Curve)` for probability separation success, and `Confusion Matrix` for prediction details.
-  - **For Regression:** `R2-Score` for the model's data explanation variance, along with `MAE (Mean Absolute Error)` and `MSE (Mean Squared Error)` to observe the average deviation.
-- **Smart Data Filtering:** Automatically detects and drops empty cells (`NaN`) to ensure system stability.
+---
 
-## 📖 How to Use
-Using the application is extremely simple:
-1. **Load Data:** Click the *"📂 Select Data File (.csv / .xlsx)"* button on the interface and choose the dataset on your computer. The system will read the file and detect column headers in milliseconds.
-2. **Set Target:** Select the **Target Column** you want to predict from the dropdown menu.
-3. **Ignite the Model:** Click one of the 13 buttons at the bottom depending on your dataset type:
-   * If your target is a category (e.g., Sick/Healthy, Spam/Not Spam), use the **Blue (Classification)** buttons.
-   * If your target is a numerical value (e.g., House Price, Temperature), use the **Orange (Regression)** buttons.
-4. **Review Results:** The model will be trained in seconds, and a stylish popup report containing advanced metrics like AUC, MAE, R2, and Confusion Matrix will appear on your screen.
+## ✨ What's New in v2.0
 
-## 🛠️ Data Requirements (Version V1.2)
-This version enforces strict data acceptance rules to keep the mathematical error margin at zero. To get the best results, your dataset must comply with the following:
-1. **Format:** Only `.csv`, `.xls`, and `.xlsx` file extensions are supported.
-2. **Numeric Features (`X`):** Feature columns must **not** contain text (string) based categorical variables such as `"Yes/No"` or `"Male/Female"`. Users must encode text features into numbers before loading the dataset; non-numeric feature columns are automatically ignored to prevent crashes. For regression tasks, the target column (`y`) must also be numeric.
-3. **Clean Headers:** Column names should not rely on trailing or leading spaces (though the processor automatically strips whitespace).
+In v2.0, the app moved from a single screen (`v1.2`) to a **3-stage workflow**. It keeps a safe backup of your original file in memory, so you can undo your changes anytime with one click.
 
-## 🚀 Installation and Execution
-1. After downloading the project to your local machine, install the required libraries:
-```bash
-pip install -r requirements.txt
+1. **Stage 1 — Upload Dataset (`UploadFrame`)**
+   * Load `.csv`, `.xlsx`, and `.xls` files easily.
+   * Includes a **Reset** button in the next stage to restore your original dataset at any time.
+
+2. **Stage 2 — Data Preprocessing & Live Preview (`PreprocessFrame`)**
+   * **Live Table Preview:** View the first 50 rows of your dataset in a dark-themed table that updates immediately after every change.
+   * **Missing Values (NaN) Window:** See how many missing values each column has. You can delete rows with missing values or fill empty cells with the column average, custom text, or a number.
+   * **Mapping & Encoding Window:** Convert text/categorical columns into numbers with helpful tips:
+     * **Label Encoding (0/1):** For columns with 2 unique values (like Male/Female).
+     * **One-Hot Encoding:** For columns with 3 to 20 categories (with an optional `drop_first` checkbox).
+     * **Manual Mapping:** Assign your own numbers to each category (e.g., `Low -> 0`, `Medium -> 1`, `High -> 2`).
+     * **Drop Column:** Remove IDs, names, or columns you don't need.
+   * **Export Clean Data:** Save your cleaned dataset as a new `.csv` or `.xlsx` file.
+
+3. **Stage 3 — Model Training & `.pkl` Export (`TrainingFrame`)**
+   * **Safety Check Before Training:** Checks your dataset before starting so the app won't crash if there are forgotten NaN values or text columns.
+   * **13 Built-in Models:** Every model runs inside a clean Scikit-learn `Pipeline` with `StandardScaler`, including **XGBoost** and **LightGBM**.
+   * **Export Trained Model (`.pkl`):** Saves your trained model together with the target column name and the exact list of feature columns using `joblib`.
+
+---
+
+## 🧠 Supported Models
+
+| Classification (7 Models) | Regression (6 Models) |
+| :--- | :--- |
+| Logistic Regression | Linear Regression |
+| Support Vector Classifier (SVC) | Support Vector Regressor (SVR) |
+| Gaussian Naive Bayes | KNN Regression |
+| KNN Classifier | Random Forest Regression |
+| Random Forest Classifier | XGBoost Regression |
+| XGBoost Classifier | LightGBM Regression |
+| LightGBM Classifier | — |
+
+---
+
+## 📂 Project Structure
+
+```text
+AutoML/
+├── main.py                  # Main window and 3-stage CustomTkinter interface
+├── data_processor.py        # Checks dataset health and splits features (X) and target (y)
+├── nan_modal.py             # Window for viewing and fixing missing (NaN) values
+├── encoding_modal.py        # Window for converting text columns into numbers
+├── models_classification.py # 7 classification models and score metrics (F1, AUC, CM)
+├── models_regression.py     # 6 regression models and score metrics (R², MAE, MSE)
+├── requirements.txt         # Required Python libraries
+└── LICENSE                  # MIT License
 ```
 
-2. Run the main interface file:
-```bash
-python main_gui.py
+---
+
+## 🛠️ Installation & How to Run
+
+1. **Clone the repository:**
+   ```bash
+   git clone [https://github.com/Algoanubis/AutoML.git](https://github.com/Algoanubis/AutoML.git)
+   cd AutoML
+   ```
+
+2. **Install required libraries:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. **Run the application:**
+   ```bash
+   python main.py
+   ```
+
+### How to Use an Exported `.pkl` Model
+
+```python
+import joblib
+import pandas as pd
+
+# Load the saved model bundle
+bundle = joblib.load("random_forest_classifier_model.pkl")
+model = bundle["model"]
+features = bundle["features"]
+
+# Create a DataFrame with the exact same column order used during training
+new_data = pd.DataFrame([[...]], columns=features)
+prediction = model.predict(new_data)[0]
+print("Prediction:", prediction)
 ```
+
+---
+
+## 🗺️ Roadmap (v3.0)
+
+* **Data Visualization Stage:** Add charts like histograms, correlation heatmaps, boxplots, and scatter plots.
+* **Unsupervised Learning Stage:** Add clustering tools such as K-Means (with Elbow method), Hierarchical Clustering, and DBSCAN.
+* **AI Helper Bot (RAG):** Add an optional Gemini assistant (using your own API key) that answers questions using the AutoML user guide.
+
+---
+
+## 📄 License
+
+This project is licensed under the MIT License. See the `LICENSE` file for details.
