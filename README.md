@@ -63,7 +63,7 @@ AutoML/
 
 1. **Clone the repository:**
    ```bash
-   git clone [https://github.com/Algoanubis/AutoML.git](https://github.com/Algoanubis/AutoML.git)
+   git clone https://github.com/Algoanubis/AutoML.git
    cd AutoML
    ```
 
