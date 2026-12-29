@@ -67,3 +67,45 @@ def prepare_dataframe(df, target_column):
         return False, "No numeric feature columns are available for training."
 
     return True, (X, y)
+
+def prepare_unsupervised_dataframe(df):
+    """
+    Validates the in-memory working_df from Stage 2 for unsupervised learning
+    (no target column) and returns a model-ready feature DataFrame (X).
+    """
+    if df is None or df.empty:
+        return False, "The dataset is empty or has not been loaded yet."
+
+    X = df.copy()
+    X.columns = X.columns.astype(str).str.strip()
+
+    # 1. Check for remaining NaN values across the entire dataset
+    total_nans = int(X.isna().sum().sum())
+    if total_nans > 0:
+        nan_cols = X.columns[X.isna().any()].tolist()
+        return False, (
+            f"Dataset still contains {total_nans} missing (NaN) values.\n"
+            f"Affected columns: {', '.join(nan_cols[:5])}\n\n"
+            "Please return to Preprocessing and clean them via NaN Settings."
+        )
+
+    # 2. Check for unencoded text/categorical columns
+    cat_cols = X.select_dtypes(include=["object", "string", "category"]).columns.tolist()
+    if cat_cols:
+        return False, (
+            "The following categorical/text columns must be encoded or dropped before training:\n"
+            f"{', '.join(cat_cols[:6])}\n\n"
+            "Please return to Preprocessing and handle them in Mapping & Encoding."
+        )
+
+    # 3. Convert any boolean columns to 0/1 integers
+    bool_cols = X.select_dtypes(include=["bool"]).columns
+    if len(bool_cols) > 0:
+        X[bool_cols] = X[bool_cols].astype(int)
+
+    # 4. Keep only numeric columns and ensure data is not empty
+    X = X.select_dtypes(include=["number"])
+    if X.empty:
+        return False, "No numeric feature columns are available for training."
+
+    return True, X
