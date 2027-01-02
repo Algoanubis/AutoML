@@ -4,9 +4,10 @@ from tkinter import ttk, filedialog, messagebox
 import joblib
 import pandas as pd
 import customtkinter as ctk
-from data_processor import prepare_dataframe
+from data_processor import prepare_dataframe, prepare_unsupervised_dataframe
 from models_classification import train_classification_model
 from models_regression import train_regression_model
+from unsupervised_learning import train_kmeans_model, train_isolation_forest
 from nan_modal import NaNModal
 from encoding_modal import EncodingModal
 
@@ -32,6 +33,7 @@ class AutoMLApp(ctk.CTk):
             "upload": UploadFrame(parent=self, controller=self),
             "preprocess": PreprocessFrame(parent=self, controller=self),
             "train": TrainingFrame(parent=self, controller=self),
+            "train_unsupervised": UnsupervisedTrainingFrame(parent=self, controller=self),
         }
         self.learning_mode = None  # "supervised" or "unsupervised"
         self.current_frame = None
@@ -473,11 +475,16 @@ class PreprocessFrame(ctk.CTkFrame):
         self.controller.working_df = self.controller.original_df.copy()
         self.load_data(self.current_file_name, self.controller.working_df)
         self.controller.frames["train"].clear_trained_model()
+        self.controller.frames["train_unsupervised"].clear_trained_model()
 
     def go_to_training(self):
-        selected_target = self.combo_target.get()
-        self.controller.frames["train"].update_target_info(selected_target)
-        self.controller.show_frame("train")
+        if self.controller.learning_mode == "unsupervised":
+            self.controller.frames["train_unsupervised"].on_enter_stage()
+            self.controller.show_frame("train_unsupervised")
+        else:
+            selected_target = self.combo_target.get()
+            self.controller.frames["train"].update_target_info(selected_target)
+            self.controller.show_frame("train")
 
     def export_data(self, file_format):
         """Exports the current working_df as a CSV or Excel file."""
@@ -743,6 +750,312 @@ class TrainingFrame(ctk.CTkFrame):
                 f"An error occurred while saving the model:\n{e}",
             )
 
+# =============================================================================
+# STAGE 4: UNSUPERVISED MODEL TRAINING & EXPORT SCREEN
+# =============================================================================
+class UnsupervisedTrainingFrame(ctk.CTkFrame):
+    def __init__(self, parent, controller):
+        super().__init__(parent, fg_color="transparent")
+        self.controller = controller
+
+        self.active_pipeline = None
+        self.active_model_name = None
+        self.active_features = None
+        self.active_task_type = None
+        self.active_params = None
+
+        # --- TOP BAR (Back Button + Title) ---
+        top_bar = ctk.CTkFrame(self, height=50, fg_color="transparent")
+        top_bar.pack(fill="x", padx=20, pady=(14, 10))
+
+        btn_back = ctk.CTkButton(
+            top_bar,
+            text="← Back",
+            width=110,
+            height=34,
+            fg_color="#374151",
+            hover_color="#4B5563",
+            command=lambda: self.controller.show_frame("preprocess"),
+        )
+        btn_back.pack(side="left")
+
+        self.lbl_title = ctk.CTkLabel(
+            top_bar,
+            text="Unsupervised Model Training | Clustering & Anomaly Detection",
+            font=ctk.CTkFont(size=18, weight="bold"),
+        )
+        self.lbl_title.pack(side="left", padx=20)
+
+        # --- CENTER PANEL: TWO SIDE-BY-SIDE CENTERED MODEL CARDS ---
+        center_panel = ctk.CTkFrame(self, corner_radius=12)
+        center_panel.pack(fill="both", expand=True, padx=24, pady=(6, 16))
+
+        cards_wrapper = ctk.CTkFrame(center_panel, fg_color="transparent")
+        cards_wrapper.place(relx=0.5, rely=0.5, anchor="center")
+
+        # --- CARD 1: K-MEANS CLUSTERING ---
+        kmeans_card = ctk.CTkFrame(cards_wrapper, corner_radius=14, fg_color="#1F2937", width=360)
+        kmeans_card.grid(row=0, column=0, padx=18, pady=12, sticky="nsew")
+
+        ctk.CTkLabel(
+            kmeans_card,
+            text="K-Means Clustering",
+            font=ctk.CTkFont(size=19, weight="bold"),
+            text_color="#60A5FA",
+        ).pack(pady=(24, 6), padx=24)
+
+        ctk.CTkLabel(
+            kmeans_card,
+            text="Group similar data points into k distinct clusters\nbased on distance (StandardScaler included).",
+            font=ctk.CTkFont(size=12),
+            text_color="#9CA3AF",
+            justify="center",
+        ).pack(pady=(0, 18), padx=24)
+
+        k_input_row = ctk.CTkFrame(kmeans_card, fg_color="transparent")
+        k_input_row.pack(pady=(0, 18))
+
+        ctk.CTkLabel(
+            k_input_row,
+            text="Clusters (k):",
+            font=ctk.CTkFont(size=13, weight="bold"),
+        ).pack(side="left", padx=(0, 10))
+
+        self.entry_k = ctk.CTkEntry(
+            k_input_row,
+            width=90,
+            height=34,
+            justify="center",
+            font=ctk.CTkFont(size=13),
+        )
+        self.entry_k.insert(0, "3")
+        self.entry_k.pack(side="left")
+
+        self.btn_kmeans = ctk.CTkButton(
+            kmeans_card,
+            text="Train K-Means Model",
+            width=260,
+            height=48,
+            font=ctk.CTkFont(size=15, weight="bold"),
+            fg_color="#2563EB",
+            hover_color="#1D4ED8",
+            command=self.run_kmeans,
+        )
+        self.btn_kmeans.pack(pady=(0, 26), padx=24)
+
+        # --- CARD 2: ISOLATION FOREST (ANOMALY DETECTION) ---
+        iso_card = ctk.CTkFrame(cards_wrapper, corner_radius=14, fg_color="#1F2937", width=360)
+        iso_card.grid(row=0, column=1, padx=18, pady=12, sticky="nsew")
+
+        ctk.CTkLabel(
+            iso_card,
+            text="Isolation Forest",
+            font=ctk.CTkFont(size=19, weight="bold"),
+            text_color="#C084FC",
+        ).pack(pady=(24, 6), padx=24)
+
+        ctk.CTkLabel(
+            iso_card,
+            text="Detect outliers and anomalous rows in your dataset\n(1 = Normal, -1 = Anomaly).",
+            font=ctk.CTkFont(size=12),
+            text_color="#9CA3AF",
+            justify="center",
+        ).pack(pady=(0, 18), padx=24)
+
+        cont_input_row = ctk.CTkFrame(iso_card, fg_color="transparent")
+        cont_input_row.pack(pady=(0, 18))
+
+        ctk.CTkLabel(
+            cont_input_row,
+            text="Contamination:",
+            font=ctk.CTkFont(size=13, weight="bold"),
+        ).pack(side="left", padx=(0, 10))
+
+        self.entry_contamination = ctk.CTkEntry(
+            cont_input_row,
+            width=90,
+            height=34,
+            justify="center",
+            font=ctk.CTkFont(size=13),
+        )
+        self.entry_contamination.insert(0, "0.05")
+        self.entry_contamination.pack(side="left")
+
+        self.btn_isolation = ctk.CTkButton(
+            iso_card,
+            text="Train Anomaly Detection",
+            width=260,
+            height=48,
+            font=ctk.CTkFont(size=15, weight="bold"),
+            fg_color="#7C3AED",
+            hover_color="#6D28D9",
+            command=self.run_isolation_forest,
+        )
+        self.btn_isolation.pack(pady=(0, 26), padx=24)
+
+        # --- BOTTOM BAR: EXPORT TRAINED MODEL (.pkl) ---
+        export_bar = ctk.CTkFrame(self, fg_color="transparent")
+        export_bar.pack(fill="x", padx=24, pady=(0, 20))
+
+        self.btn_export = ctk.CTkButton(
+            export_bar,
+            text="💾 Export Trained Model (.pkl)",
+            height=46,
+            font=ctk.CTkFont(size=15, weight="bold"),
+            fg_color="#059669",
+            hover_color="#047857",
+            state="disabled",
+            command=self.export_model,
+        )
+        self.btn_export.pack(fill="x")
+
+    def on_enter_stage(self):
+        """Resets any previously cached unsupervised model when entering Stage 4."""
+        self.clear_trained_model()
+
+    def clear_trained_model(self):
+        """Clears cached model state and locks the export button."""
+        self.active_pipeline = None
+        self.active_model_name = None
+        self.active_features = None
+        self.active_task_type = None
+        self.active_params = None
+        self.btn_export.configure(state="disabled")
+
+    def run_kmeans(self):
+        working_df = self.controller.working_df
+        if working_df is None:
+            messagebox.showerror("Missing Data", "Please load a dataset first.")
+            return
+
+        # Parse n_clusters (k)
+        raw_k = self.entry_k.get().strip()
+        try:
+            n_clusters = int(raw_k)
+        except ValueError:
+            messagebox.showwarning("Invalid Input", "Clusters (k) must be a valid integer (e.g., 3).")
+            return
+
+        success, result = prepare_unsupervised_dataframe(working_df)
+        if not success:
+            messagebox.showerror("Data Validation Error", result)
+            return
+
+        X = result
+
+        try:
+            metrics, pipeline, _labels = train_kmeans_model(X, n_clusters=n_clusters)
+            self.active_pipeline = pipeline
+            self.active_model_name = "KMeans Clustering"
+            self.active_features = X.columns.tolist()
+            self.active_task_type = "Unsupervised - Clustering"
+            self.active_params = {"n_clusters": n_clusters}
+            self.btn_export.configure(state="normal")
+
+            dist_lines = "\n".join(
+                f"  • {cluster_name}: {count} rows"
+                for cluster_name, count in metrics["Cluster_Counts"].items()
+            )
+            message = (
+                f"Clusters (k): {metrics['n_clusters']}\n"
+                f"Silhouette Score: {metrics['Silhouette']:.4f}\n"
+                f"Inertia (WCSS): {metrics['Inertia']:.2f}\n\n"
+                f"Cluster Distribution:\n{dist_lines}"
+            )
+            messagebox.showinfo("K-Means Training Complete", message)
+
+        except Exception as e:
+            messagebox.showerror("Engine Error", f"K-Means training failed:\n{str(e)}")
+
+    def run_isolation_forest(self):
+        working_df = self.controller.working_df
+        if working_df is None:
+            messagebox.showerror("Missing Data", "Please load a dataset first.")
+            return
+
+        # Parse contamination ('auto' or float in (0, 0.5])
+        raw_cont = self.entry_contamination.get().strip()
+        if raw_cont.lower() == "auto":
+            contamination = "auto"
+        else:
+            try:
+                contamination = float(raw_cont.replace(",", "."))
+            except ValueError:
+                messagebox.showwarning(
+                    "Invalid Input",
+                    "Contamination must be a number between 0 and 0.5 (e.g., 0.05), or 'auto'.",
+                )
+                return
+
+        success, result = prepare_unsupervised_dataframe(working_df)
+        if not success:
+            messagebox.showerror("Data Validation Error", result)
+            return
+
+        X = result
+
+        try:
+            metrics, pipeline, _labels = train_isolation_forest(X, contamination=contamination)
+            self.active_pipeline = pipeline
+            self.active_model_name = "Isolation Forest"
+            self.active_features = X.columns.tolist()
+            self.active_task_type = "Unsupervised - Anomaly Detection"
+            self.active_params = {"contamination": contamination}
+            self.btn_export.configure(state="normal")
+
+            message = (
+                f"Total Rows: {metrics['Total_Rows']}\n"
+                f"Normal Rows (1): {metrics['Normal_Count']}\n"
+                f"Detected Anomalies (-1): {metrics['Anomaly_Count']} ({metrics['Anomaly_Ratio']}%)\n\n"
+                f"Mean Anomaly Score: {metrics['Mean_Score']:.4f}\n"
+                f"Min Anomaly Score: {metrics['Min_Score']:.4f}"
+            )
+            messagebox.showinfo("Isolation Forest Complete", message)
+
+        except Exception as e:
+            messagebox.showerror("Engine Error", f"Isolation Forest training failed:\n{str(e)}")
+
+    def export_model(self):
+        """Serializes the trained unsupervised pipeline and metadata into a .pkl bundle."""
+        if self.active_pipeline is None:
+            messagebox.showwarning("Warning", "No trained model available to export.")
+            return
+
+        safe_name = self.active_model_name.lower().replace(" ", "_")
+        default_filename = f"{safe_name}_model.pkl"
+
+        save_path = filedialog.asksaveasfilename(
+            title="Save Trained Model (.pkl)",
+            initialfile=default_filename,
+            defaultextension=".pkl",
+            filetypes=(("Pickle / Joblib Model", "*.pkl"), ("All Files", "*.*")),
+        )
+        if not save_path:
+            return
+
+        if not save_path.lower().endswith(".pkl"):
+            save_path += ".pkl"
+
+        model_bundle = {
+            "model": self.active_pipeline,
+            "model_name": self.active_model_name,
+            "task_type": self.active_task_type,
+            "params": self.active_params,
+            "features": self.active_features,
+        }
+
+        try:
+            joblib.dump(model_bundle, save_path)
+            messagebox.showinfo(
+                "Model Exported",
+                f"'{self.active_model_name}' was bundled and saved successfully:\n{save_path}\n\n"
+                f"Bundle Contents: Trained Pipeline + {len(self.active_features)} Feature Columns",
+            )
+        except Exception as e:
+            messagebox.showerror(
+                "Export Error",
+                f"An error occurred while saving the model:\n{e}",
+            )
 
 if __name__ == "__main__":
     app = AutoMLApp()
