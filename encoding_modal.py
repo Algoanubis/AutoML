@@ -594,7 +594,11 @@ class EncodingModal(ctk.CTkToplevel):
         if not self.selected_col or self.selected_col not in self.df.columns:
             return
 
-        if hasattr(self.parent, "frames") and "preprocess" in self.parent.frames:
+        if (
+            getattr(self.parent, "learning_mode", "supervised") == "supervised"
+            and hasattr(self.parent, "frames")
+            and "preprocess" in self.parent.frames
+        ):
             active_target = self.parent.frames["preprocess"].combo_target.get()
             if self.selected_col == active_target:
                 messagebox.showwarning(

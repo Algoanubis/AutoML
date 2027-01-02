@@ -303,14 +303,19 @@ class PreprocessFrame(ctk.CTkFrame):
         bottom_bar = ctk.CTkFrame(content_grid, corner_radius=12, height=80)
         bottom_bar.grid(row=1, column=0, columnspan=2, sticky="ew")
 
-        ctk.CTkLabel(
-            bottom_bar,
+        # Target selection container (visible only in Supervised mode)
+        self.target_box = ctk.CTkFrame(bottom_bar, fg_color="transparent")
+        self.target_box.pack(side="left")
+
+        self.lbl_target = ctk.CTkLabel(
+            self.target_box,
             text="Target Column:",
             font=ctk.CTkFont(size=15, weight="bold"),
-        ).pack(side="left", padx=(20, 12), pady=18)
+        )
+        self.lbl_target.pack(side="left", padx=(20, 12), pady=18)
 
         self.combo_target = ctk.CTkOptionMenu(
-            bottom_bar,
+            self.target_box,
             width=300,
             height=40,
             font=ctk.CTkFont(size=14),
@@ -318,11 +323,11 @@ class PreprocessFrame(ctk.CTkFrame):
         )
         self.combo_target.pack(side="left", pady=18)
 
-        export_box = ctk.CTkFrame(bottom_bar, fg_color="transparent")
-        export_box.pack(side="left", padx=(18, 0), pady=10)
+        self.export_box = ctk.CTkFrame(bottom_bar, fg_color="transparent")
+        self.export_box.pack(side="left", padx=(18, 0), pady=10)
 
         self.btn_export_csv = ctk.CTkButton(
-            export_box,
+            self.export_box,
             text="📄 Export as CSV",
             width=165,
             height=26,
@@ -334,7 +339,7 @@ class PreprocessFrame(ctk.CTkFrame):
         self.btn_export_csv.pack(pady=(0, 4))
 
         self.btn_export_excel = ctk.CTkButton(
-            export_box,
+            self.export_box,
             text="📊 Export as Excel",
             width=165,
             height=26,
@@ -389,6 +394,14 @@ class PreprocessFrame(ctk.CTkFrame):
         x_scroll.pack(side="bottom", fill="x")
         self.tree.pack(fill="both", expand=True)
 
+    def update_mode_ui(self):
+        """Hides target column controls in Unsupervised mode and restores them in Supervised mode."""
+        if self.controller.learning_mode == "unsupervised":
+            self.target_box.pack_forget()
+        else:
+            if not self.target_box.winfo_ismapped():
+                self.target_box.pack(side="left", before=self.export_box)
+
     def load_data(self, file_name, df):
         """Populates the preview table (first 50 rows) and updates target column options."""
         self.current_file_name = file_name
@@ -409,6 +422,8 @@ class PreprocessFrame(ctk.CTkFrame):
         if columns:
             self.combo_target.configure(values=columns)
             self.combo_target.set(columns[-1])
+
+        self.update_mode_ui()
 
     def open_nan_modal(self):
         if self.controller.working_df is None:
