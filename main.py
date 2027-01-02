@@ -33,7 +33,7 @@ class AutoMLApp(ctk.CTk):
             "preprocess": PreprocessFrame(parent=self, controller=self),
             "train": TrainingFrame(parent=self, controller=self),
         }
-
+        self.learning_mode = None  # "supervised" or "unsupervised"
         self.current_frame = None
         self.show_frame("upload")
 
@@ -69,6 +69,9 @@ class UploadFrame(ctk.CTkFrame):
         super().__init__(parent, fg_color="transparent")
         self.controller = controller
 
+        # Keeps track of the selected mode ("supervised" / "unsupervised")
+        self.mode_var = ctk.StringVar(value="")
+
         center_box = ctk.CTkFrame(self, fg_color="transparent")
         center_box.place(relx=0.5, rely=0.5, anchor="center")
 
@@ -81,25 +84,65 @@ class UploadFrame(ctk.CTkFrame):
 
         subtitle = ctk.CTkLabel(
             center_box,
-            text="Select a CSV or Excel dataset to get started.",
+            text="Select a learning mode, then load a CSV or Excel dataset.",
             font=ctk.CTkFont(size=14),
             text_color="#9CA3AF",
         )
-        subtitle.pack(pady=(0, 28))
+        subtitle.pack(pady=(0, 24))
 
+        # --- MODE SELECTION (SUPERVISED / UNSUPERVISED) ---
+        mode_frame = ctk.CTkFrame(center_box, corner_radius=10, fg_color="#1F2937")
+        mode_frame.pack(pady=(0, 24), ipadx=16, ipady=10)
+
+        self.radio_supervised = ctk.CTkRadioButton(
+            mode_frame,
+            text="Supervised",
+            variable=self.mode_var,
+            value="supervised",
+            font=ctk.CTkFont(size=14, weight="bold"),
+            command=self.on_mode_selected,
+        )
+        self.radio_supervised.pack(side="left", padx=18, pady=8)
+
+        self.radio_unsupervised = ctk.CTkRadioButton(
+            mode_frame,
+            text="Unsupervised",
+            variable=self.mode_var,
+            value="unsupervised",
+            font=ctk.CTkFont(size=14, weight="bold"),
+            command=self.on_mode_selected,
+        )
+        self.radio_unsupervised.pack(side="left", padx=18, pady=8)
+
+        # --- FILE SELECT BUTTON (Disabled until a mode is chosen) ---
         self.btn_select = ctk.CTkButton(
             center_box,
             text="📂 Select Data File (.csv / .xlsx)",
             width=300,
             height=58,
             font=ctk.CTkFont(size=16, weight="bold"),
-            fg_color="#27ae60",
+            fg_color="#374151",
             hover_color="#2ecc71",
+            state="disabled",
             command=self.select_file,
         )
         self.btn_select.pack()
 
+    def on_mode_selected(self):
+        """Stores the chosen learning mode and enables the file selection button."""
+        selected_mode = self.mode_var.get()
+        if selected_mode in ("supervised", "unsupervised"):
+            self.controller.learning_mode = selected_mode
+            self.btn_select.configure(state="normal", fg_color="#27ae60")
+
     def select_file(self):
+        if not self.controller.learning_mode:
+            messagebox.showwarning(
+                "Mode Required",
+                "Please select Supervised or Unsupervised mode first.",
+            )
+            return
+
         file_path = filedialog.askopenfilename(
             title="Select Data File",
             filetypes=(("Data Files", "*.csv *.xlsx *.xls"), ("All Files", "*.*")),
